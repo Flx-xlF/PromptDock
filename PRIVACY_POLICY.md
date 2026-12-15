@@ -1,6 +1,6 @@
 # Privacy Policy for PromptDock
 
-**Last updated:** November 2026
+**Last updated:** December 2026
 
 PromptDock ("we", "our", or "the extension") is committed to protecting your privacy. This Privacy Policy explains our data practices and demonstrates our commitment to transparency.
 
@@ -12,13 +12,14 @@ PromptDock is designed to store user-defined AI prompt templates and multi-turn 
 ## 2. Information Storage & Handling
 
 - **Prompts & Configuration:**
-  All prompt titles, prompt contents, and settings are saved locally in your browser using `chrome.storage.sync` (or `chrome.storage.local` if synchronization is unavailable). This data remains strictly within your browser profile and is synchronized exclusively through your authenticated browser account (e.g., Google, Microsoft, or Firefox Sync).
+  All prompt titles, prompt contents, and settings are saved locally in your browser using `chrome.storage.sync` (or `chrome.storage.local` if synchronization is unavailable). Custom multi-turn workflows (`r_*`) and optional custom style anchors (`style_anchors`) are stored locally in `chrome.storage.local`. This data remains strictly within your browser profile and is synchronized exclusively through your authenticated browser account (e.g., Google, Microsoft, or Firefox Sync).
 
 - **Mobile Sync & GitHub Tokens (Optional):**
   If you choose to enable the optional Mobile Sync feature via GitHub Gists:
   - Your GitHub Personal Access Token (PAT) is stored strictly in your browser's local storage (`chrome.storage.local`).
   - The token is used solely to authenticate direct HTTPS requests from your browser to GitHub's official API (`https://api.github.com/gists`) to create and update a private, secret Gist containing your prompts.
   - The token and prompt data are never transmitted to any intermediary server or third party.
+  - Mobile Setup QR codes are rendered 100% locally in-browser as offline SVGs (zero external QR image API calls).
 
 - **Clipboard Access:**
   The `clipboardWrite` permission is used solely as a user convenience fallback. When a prompt cannot be injected directly into a recognized text input, the prompt text is copied to your clipboard and a brief toast notification is displayed. The extension never reads your clipboard contents.

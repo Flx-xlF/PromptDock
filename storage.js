@@ -22,6 +22,25 @@ export function debouncedSyncGist(items) {
 }
 
 export { PROMPT_KEY_PREFIX, RECIPE_KEY_PREFIX, ORDER_KEY };
+export const STYLE_ANCHORS_KEY = 'style_anchors';
+export const STYLE_ANCHOR_MAX_CHARS = 1200;
+
+const VALID_STYLE_ANCHOR_KEYS = ['media', 'email', 'artikel', 'post'];
+
+function sanitizeStyleAnchors(raw, defaults) {
+    const out = {};
+    if (!raw || typeof raw !== 'object') return out;
+    const defaultMap = defaults || globalThis.PromptDockCatalog?.DEFAULT_STYLE_ANCHORS || {};
+    for (const k of VALID_STYLE_ANCHOR_KEYS) {
+        if (typeof raw[k] !== 'string') continue;
+        const trimmed = raw[k].trim().slice(0, STYLE_ANCHOR_MAX_CHARS);
+        if (!trimmed) continue;
+        const def = typeof defaultMap[k] === 'string' ? defaultMap[k].trim() : '';
+        if (def && trimmed === def) continue;
+        out[k] = trimmed;
+    }
+    return out;
+}
 
 export const PromptStorage = {
     /**
@@ -276,20 +295,66 @@ export const PromptStorage = {
             ? customRecipes
             : items.filter(i => i.id.startsWith(RECIPE_KEY_PREFIX) || i.isCustomRecipe);
 
+        const styleAnchors = await this.loadStyleAnchors();
+
         return {
-            version: "2.1.0",
+            version: "2.2.0",
             exportedAt: new Date().toISOString(),
             order: allSync[ORDER_KEY] || items.map(p => p.id),
             prompts: finalPrompts,
             customRecipes: finalRecipes,
+            ...(Object.keys(styleAnchors).length > 0 ? { styleAnchors } : {}),
             all: items.length > 0 ? items : [...finalPrompts, ...finalRecipes]
         };
+    },
+
+    async loadStyleAnchors() {
+        if (ext?.storage?.local) {
+            try {
+                const res = await ext.storage.local.get(STYLE_ANCHORS_KEY);
+                return sanitizeStyleAnchors(res?.[STYLE_ANCHORS_KEY]);
+            } catch (e) {
+                console.warn('[PromptDock] Failed loading style anchors:', e);
+                return {};
+            }
+        }
+        try {
+            const raw = localStorage.getItem(STYLE_ANCHORS_KEY);
+            return raw ? sanitizeStyleAnchors(JSON.parse(raw)) : {};
+        } catch (e) {
+            return {};
+        }
+    },
+
+    async saveStyleAnchors(anchors) {
+        const sanitized = sanitizeStyleAnchors(anchors);
+        const isEmpty = Object.keys(sanitized).length === 0;
+        if (ext?.storage?.local) {
+            if (isEmpty) {
+                await ext.storage.local.remove(STYLE_ANCHORS_KEY);
+            } else {
+                await ext.storage.local.set({ [STYLE_ANCHORS_KEY]: sanitized });
+            }
+            return sanitized;
+        }
+        try {
+            if (isEmpty) {
+                localStorage.removeItem(STYLE_ANCHORS_KEY);
+            } else {
+                localStorage.setItem(STYLE_ANCHORS_KEY, JSON.stringify(sanitized));
+            }
+        } catch (e) {}
+        return sanitized;
     },
 
     /**
      * Import prompts and recipes from a backup JSON.
      */
     async importAll(data) {
+        if (data && typeof data === 'object' && data.styleAnchors && typeof data.styleAnchors === 'object') {
+            await this.saveStyleAnchors(data.styleAnchors);
+        }
+
         let importedList = [];
         if (Array.isArray(data)) {
             importedList = data;
@@ -320,6 +385,7 @@ export const PromptStorage = {
         if (!token) return;
 
         const Catalog = globalThis.PromptDockCatalog;
+        const styleAnchors = await this.loadStyleAnchors();
 
         const resolveCategory = (p, catRecipe) => {
             if (p.category) return p.category;
@@ -345,7 +411,7 @@ export const PromptStorage = {
                 turns = sourceRecipe.turns.map((t, idx) => {
                     let compiledStep = '';
                     if (Catalog && typeof Catalog.compileTurn === 'function') {
-                        compiledStep = Catalog.compileTurn(sourceRecipe, idx, {}) || '';
+                        compiledStep = Catalog.compileTurn(sourceRecipe, idx, { styleAnchors }) || '';
                     }
                     if (!compiledStep) {
                         compiledStep = t.content || (t.chunks && t.chunks[0]?.text) || '';
@@ -360,7 +426,7 @@ export const PromptStorage = {
 
             let expressText = p.content || '';
             if (!expressText && sourceRecipe && Catalog && typeof Catalog.compileExpress === 'function') {
-                expressText = Catalog.compileExpress(sourceRecipe) || '';
+                expressText = Catalog.compileExpress(sourceRecipe, {}, { styleAnchors }) || '';
             } else if (!expressText && turns.length > 0) {
                 expressText = turns
                     .map(t => `${t.title ? `### ${t.title}\n` : ''}${t.content || ''}`.trim())

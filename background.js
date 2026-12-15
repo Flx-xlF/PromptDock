@@ -17,6 +17,7 @@ ext.commands.onCommand.addListener(async (command) => {
         
         // --- 1. Fetch Unified Ordered Prompts via PromptStorage ---
         const prompts = await PromptStorage.load();
+        const styleAnchors = await PromptStorage.loadStyleAnchors();
 
         if (!Array.isArray(prompts) || index >= prompts.length) {
             console.warn(`[PromptDock] No prompt configured at index ${index}`);
@@ -81,7 +82,7 @@ ext.commands.onCommand.addListener(async (command) => {
                             });
                         }
                         if (promptData.recipeId && window.startPromptDockRecipe) {
-                            const started = window.startPromptDockRecipe(promptData.recipeId, { mode: 'guided' });
+                            const started = window.startPromptDockRecipe(promptData.recipeId, { mode: 'guided', styleAnchors: promptData.styleAnchors });
                             if (started) return true;
                         }
                         return Boolean(window.injectCopilotPrompt && window.injectCopilotPrompt(promptData.content, promptData.autoSend));
@@ -90,6 +91,7 @@ ext.commands.onCommand.addListener(async (command) => {
                         isCustomRecipe,
                         customRecipe: isCustomRecipe ? prompt : null,
                         recipeId: prompt.recipeId || null,
+                        styleAnchors,
                         name: prompt.name,
                         content: prompt.content || '',
                         autoSend

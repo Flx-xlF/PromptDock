@@ -1,12 +1,13 @@
 {
   "name": "promptdock",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "Interactive AI workflow cockpit and prompt manager for Manifest V3 browsers",
   "private": true,
   "scripts": {
+    "test": "node --test tests/*.test.mjs",
     "build": "python3 build_release.py",
     "package": "python3 build_release.py",
-    "validate": "python3 build_release.py"
+    "validate": "npm test && python3 build_release.py"
   },
   "author": "schema/f",
   "license": "MIT"

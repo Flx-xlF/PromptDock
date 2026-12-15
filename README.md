@@ -20,7 +20,7 @@
 
 ---
 
-PromptDock (`v2.1.0`) is a lightweight, zero-telemetry Manifest V3 extension that brings structured workflows to browser-based AI chats. Launch single-shot prompts or guided two-turn workflows in one click, inspect and steer Turn 1 research at an in-chat checkpoint before drafting, and annotate AI outputs inline with word-level diff previews—running locally in your browser with no backend server.
+PromptDock (`v2.2.0`) is a lightweight, zero-telemetry Manifest V3 extension that brings structured workflows to browser-based AI chats. Launch single-shot prompts or guided two-turn workflows in one click, inspect and steer Turn 1 research at an in-chat checkpoint before drafting, and annotate AI outputs inline with word-level diff previews—running locally in your browser with no backend server.
 
 ## How a Guided Workflow Runs
 
@@ -34,6 +34,7 @@ PromptDock (`v2.1.0`) is a lightweight, zero-telemetry Manifest V3 extension tha
 
 ### ⚡ Command Palette & 3-Tier Prompt Injection
 * **Fast Discovery:** Instant search (`⌘K` / `Ctrl+K`), compact category filter pills (`Alle`, `PR & Medien`, `Review & Audit`, `Planung`, `Eigene`), crisp 2-line workflow cards with turn badges (`2T` / `1T`), drag-and-drop reordering, an auto-send toggle, and a live `chrome.storage.sync` usage meter.
+* **Editable Style Anchors (`✦ Mein Stil`):** Open the `✦ Mein Stil` sheet from the popup header to edit or reset all four genre style anchors (`Medien`, `E-Mail`, `Artikel`, `Social`) in `chrome.storage.local` (up to 1,200 chars/genre)—automatically applied across Guided Turn 2, global shortcuts, JSON backups, and Mobile Gist Express sync.
 * **Resilient Rich-Text Injection:** Uses a 3-tier pipeline—synthetic `ClipboardEvent('paste')` with synchronous verification, formatted `insertHTML`, and direct DOM / React native value-setter fallbacks—across ProseMirror, Lexical, Quill, textareas, and nested M365/Outlook iframes. Preserves existing `/` entity chips on Turn 1 and falls back to the clipboard with a toast notification whenever no input field is reachable.
 
 ### 🧭 Linear In-Chat Cockpit ("Rail & Checkpoint")
@@ -44,7 +45,7 @@ PromptDock (`v2.1.0`) is a lightweight, zero-telemetry Manifest V3 extension tha
 
 ### 💬 Contextual Inline Commenting & Word-Level Diffs
 * Select any span inside a Copilot, Gemini, ChatGPT, or Claude response to attach floating review notes backed by W3C text-offset anchoring and the CSS Custom Highlight API.
-* Apply one-click style adjustments (*"sachlicher"*, *"einkürzen"*, *"positiv formulieren"*, *"empathischer"*, *"verständlicher"*) or custom instructions, compile all notes into a single rewrite prompt, and review the AI's edits in a **Myers word-level diff** modal.
+* Apply one-click Swiss comms quick actions (*"Laien-Test (kein Amtsdeutsch)"*, *"einkürzen"*, *"sachlicher"*, *"Sandwich-Prinzip"*, *"positiver rahmen"*, *"de-CH (ss)"*) or custom instructions, manage notes via the bottom-right floating comment counter pill bar (with clear-all `×` and in-place comment editing), and review the AI's edits in a dimmed **Myers word-level diff** modal with `+N / −M Wörter` stats badge, `Änderungen` / `Reintext` toggle, and 1-click `Kopieren` button.
 
 ### 🧩 Custom Workflow Composer & Dual-Tier Storage
 * Create custom **Single-Shot** prompts or **Multi-Turn Workflows** in the popup's segmented Turn Builder editor, with full JSON backup export and import.
@@ -64,6 +65,7 @@ PromptDock works with custom prompts in any language or domain. Out of the box, 
 * **Deep M365 Grounding + External Media Radar:** Turn 1 pairs internal **Microsoft 365 Graph** retrieval (emails, attachments, SharePoint documents, and Teams chats including `#KOM-ANKER` bookmarks) with external **Web Search** across 10 of the 11 recipes to verify facts, surface prior approved wording, and check active media framing. Outside M365 (Gemini, ChatGPT, Claude), prompts fall back cleanly to chat context, uploads, and web search.
 * **Compact Turn-1 Output Budget:** Non-final turns enforce deep research alongside a strict **350–450 word, 4-block synthesis cap** (450–550 words for article outlines) so you can scan findings, risks, and contacts in under a minute before drafting.
 * **Three Calibrated `de-CH` Registers & Anonymized Style Anchors:** Every workflow uses strict Swiss German orthography (`ss` instead of `ß`, guillemets `«»`) tuned to one of three registers—**Media** (Swiss understatement, Sandwich Principle for refusals/open decisions, and 3-perspective stress-testing), **Dialog** (concise advisory emails, magazine features, and first-person social storytelling), or **Analytical** (crisp, factual briefings)—backed by compact, anonymized per-genre tone exemplars.
+* **Editable Style Anchors ("✦ Mein Stil"):** Customize or reset all four genre style anchors (`Medien & Wording`, `E-Mail & Beratung`, `Artikel & Magazin`, `Social Media Post`, up to 1,200 chars each) directly from the popup header. Overrides are stored locally in `chrome.storage.local` (`style_anchors`), included in JSON backups, and synced into Mobile Shortcuts Express prompts. `popup.js` uses a single `catalog_schema_version` integer for clean automatic catalog upgrades.
 * **Publikations-Filter & Sync Quota Headroom:** Separates publicly quotable facts from internal notes, names, and unapproved figures (keeping source citations out of ready-to-send text). All 11 compiled Express recipes fit comfortably within Chrome's `chrome.storage.sync` limits (largest item **6,131 B** / `8,192 B`; total **53.3 KB** / `100 KB`, ~47% headroom).
 
 ### Recipe Reference
@@ -103,3 +105,22 @@ PromptDock works with custom prompts in any language or domain. Out of the box, 
 1. Clone this repository:
    ```bash
    git clone [https://github.com/Flx-xlF/PromptDock.git](https://github.com/Flx-xlF/PromptDock.git)
+   ```
+
+### Validate & Package Release ZIP
+```bash
+npm test          # Zero-dependency node:test suite (executed automatically by build_release.py)
+npm run validate  # Runs npm test and builds release/promptdock-v2.2.0.zip
+```
+
+### Project Structure
+
+| Path | Purpose |
+| :--- | :--- |
+| `manifest.json` | Manifest V3 extension configuration |
+| `popup.html`, `popup.js`, `popup.css` | Command Palette, Turn Builder, `✦ Mein Stil`, and Mobile Sync UI |
+| `content.js`, `background.js` | 3-tier prompt injection, In-Chat Cockpit HUD, Inline Diff 2.0, and global shortcuts |
+| `storage.js` | Dual-tier `chrome.storage.sync` / `local` persistence, JSON backups, and GitHub Gist sync |
+| `shared/recipe-catalog.js`, `shared/qr-generator.js` | Built-in 11-recipe `de-CH` suite and offline local SVG QR generator |
+| `tests/*.test.mjs` | Zero-dependency `node:test` suite |
+| `CHANGELOG.md` | Release history |

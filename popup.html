@@ -8,7 +8,11 @@
 <body>
     <div class="header">
         <div class="logo v2-logo">PD</div>
-        <h2>PromptDock <span class="version-badge v2-badge">v2.1</span></h2>
+        <h2>PromptDock <span class="version-badge v2-badge">v2.2</span></h2>
+        <button type="button" id="style-anchors-btn" class="header-style-btn" title="Eigene Stil-Anker («Mein Stil») bearbeiten">
+            <span class="style-btn-dot hidden" id="style-custom-dot"></span>
+            <span>✦ Mein Stil</span>
+        </button>
     </div>
     
     <div class="search-section">
@@ -86,6 +90,39 @@
             </div>
         </div>
     </div>
+
+    <div id="style-anchors-modal" class="prompt-sheet-overlay hidden">
+        <div class="prompt-editor-sheet">
+            <div class="sheet-handle-pill"></div>
+            <div class="modal-header-row">
+                <h3>Mein Stil · Stil-Anker</h3>
+                <button type="button" id="close-style-modal-icon" class="icon-close-btn" title="Schliessen">×</button>
+            </div>
+            <p class="style-anchor-hint">Eigene anonymisierte Beispiel-Absätze pro Genre (Namen &amp; Orte werden nie übernommen).</p>
+            <div id="style-genre-tabs" class="segmented-control">
+                <button type="button" class="seg-btn active" data-genre="media">Medien<span class="tab-custom-dot hidden"></span></button>
+                <button type="button" class="seg-btn" data-genre="email">E-Mail<span class="tab-custom-dot hidden"></span></button>
+                <button type="button" class="seg-btn" data-genre="artikel">Artikel<span class="tab-custom-dot hidden"></span></button>
+                <button type="button" class="seg-btn" data-genre="post">Social<span class="tab-custom-dot hidden"></span></button>
+            </div>
+            <div id="style-anchor-hint" class="style-anchor-hint"></div>
+            <textarea id="style-anchor-input" class="style-anchor-textarea" rows="6"></textarea>
+            <div class="style-meta-row">
+                <span id="style-anchor-status">Standard aktiv</span>
+                <span id="style-anchor-counter">0 / 1200 Zeichen</span>
+            </div>
+            <div class="style-actions-bar">
+                <div class="style-actions-left">
+                    <button type="button" id="reset-style-tab-btn" class="text-btn">Standard</button>
+                    <button type="button" id="reset-all-styles-btn" class="text-btn">Alle zurücksetzen</button>
+                </div>
+                <div class="style-actions-right">
+                    <button type="button" id="cancel-style-btn" class="editor-cancel-btn text-btn">Abbrechen</button>
+                    <button type="button" id="save-style-btn" class="primary-btn">Speichern</button>
+                </div>
+            </div>
+        </div>
+    </div>
     
     <div class="footer-actions">
         <div class="footer-row">
@@ -128,7 +165,7 @@
             <div class="mobile-setup-header">
                 <div class="mobile-setup-title-group">
                     <h3 class="mobile-setup-title">Mobile Sync & Kurzbefehle</h3>
-                    <span class="mobile-version-badge">v2.1 Sync</span>
+                    <span class="mobile-version-badge">v2.2 Sync</span>
                 </div>
                 <button type="button" id="close-mobile-setup-icon" class="modal-close-icon-btn" title="Schliessen">×</button>
             </div>
