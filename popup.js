@@ -11,6 +11,7 @@
 
 import { ext, StorageAdapter, PROMPT_KEY_PREFIX, RECIPE_KEY_PREFIX, ORDER_KEY } from './shared/browser-compat.js';
 import { PromptStorage } from './storage.js';
+import { generateQrSvgDataUri } from './shared/qr-generator.js';
 
 const Catalog = globalThis.PromptDockCatalog;
 
@@ -42,7 +43,13 @@ const QUOTA_BYTES_TOTAL = 102400;   // chrome.storage.sync total limit
 /** Calculate the byte size a prompt would occupy in chrome.storage.sync. */
 function calcPromptBytes(prompt) {
     const key = PROMPT_KEY_PREFIX + prompt.id;
-    const value = { id: prompt.id, name: prompt.name, content: prompt.content, autoSend: !!prompt.autoSend };
+    const value = {
+        id: prompt.id,
+        name: prompt.name,
+        content: prompt.content,
+        autoSend: !!prompt.autoSend,
+        ...(prompt.recipeId ? { recipeId: prompt.recipeId } : {})
+    };
     const jsonStr = JSON.stringify(value);
     // Blob gives us the true UTF-8 byte length (handles umlauts, emoji, etc.)
     return key.length + new Blob([jsonStr]).size;
@@ -300,13 +307,19 @@ document.addEventListener('DOMContentLoaded', async () => {
     if (loaded && loaded.length > 0) {
         prompts = loaded;
 
-        // One-time catalog sync & high-signal compaction upgrade (v2.25)
+        // One-time catalog sync & per-genre de-CH dialog style anchors upgrade (v2.34)
         try {
-            const local = await ext.storage.local.get(['v2_1_praesentation_seeded', 'v2_25_universal_media_radar']);
-            if ((!local?.v2_1_praesentation_seeded || !local?.v2_25_universal_media_radar) && Catalog?.RECIPES) {
+            const local = await ext.storage.local.get(['v2_1_praesentation_seeded', 'v2_35_linear_cockpit_no_forks']);
+            if ((!local?.v2_1_praesentation_seeded || !local?.v2_35_linear_cockpit_no_forks) && Catalog?.RECIPES) {
                 let changed = false;
-                const deprecatedIds = new Set(['recipe-proofreading', 'recipe-strategie', 'recipe-berate-mich', 'recipe-themenanalyse']);
-                const deprecatedNames = new Set(['Proofreading', 'Strategie entwickeln', 'Berate mich!', 'Themenanalyse']);
+                const deprecatedIds = new Set([
+                    'recipe-proofreading', 'recipe-strategie', 'recipe-berate-mich', 'recipe-themenanalyse',
+                    'recipe-medienantwort-check', 'recipe-interview', 'recipe-wochenstart', 'recipe-standort-austausch'
+                ]);
+                const deprecatedNames = new Set([
+                    'Proofreading', 'Strategie entwickeln', 'Berate mich!', 'Themenanalyse',
+                    'Medienantwort-Check', 'Interview beantworten', 'Wochenstart Briefing', 'Standort- & Stakeholder-Austausch'
+                ]);
                 const beforeLen = prompts.length;
                 prompts = prompts.filter(p => p.isCustomRecipe || (!deprecatedIds.has(p.recipeId) && !deprecatedNames.has(p.name)));
                 if (prompts.length !== beforeLen) changed = true;
@@ -318,14 +331,15 @@ document.addEventListener('DOMContentLoaded', async () => {
                         p.name === catRecipe.name ||
                         (catRecipe.id === 'recipe-freigabe' && p.name === 'Freigabe-Anfrage') ||
                         (catRecipe.id === 'recipe-email' && p.name === 'Email beantworten') ||
-                        (catRecipe.id === 'recipe-themenplanung' && p.name === 'Themen- & Redaktionsplanung')
+                        (catRecipe.id === 'recipe-themenplanung' && p.name === 'Themen- & Redaktionsplanung') ||
+                        (catRecipe.id === 'recipe-update' && (p.name === 'Update' || p.name === 'Wochenstart Briefing'))
                     );
                     if (idx >= 0 && !prompts[idx].isCustomRecipe) {
                         prompts[idx].name = catRecipe.name;
                         prompts[idx].recipeId = catRecipe.id;
                         prompts[idx].content = compiledExpress;
                         changed = true;
-                    } else if ((catRecipe.id === 'recipe-praesentation' || catRecipe.id === 'recipe-medienantwort-check' || catRecipe.id === 'recipe-social-post') && idx < 0) {
+                    } else if ((catRecipe.id === 'recipe-praesentation' || catRecipe.id === 'recipe-social-post') && idx < 0) {
                         prompts.push({
                             id: (prompts.length + 1).toString(),
                             name: catRecipe.name,
@@ -339,9 +353,13 @@ document.addEventListener('DOMContentLoaded', async () => {
                 if (changed) {
                     await PromptStorage.save(prompts);
                 }
+                await PromptStorage.syncGist(prompts);
                 if (ext?.storage?.local) {
                     await ext.storage.local.set({
                         v2_1_praesentation_seeded: true,
+                        v2_35_linear_cockpit_no_forks: true,
+                        v2_34_dialog_genre_style_anchors: true,
+                        v2_33_compact_turn1_and_style_anchors: true,
                         v2_2_praesentation_upgraded: true,
                         v2_3_catalog_compacted: true,
                         v2_4_medien_reasoning: true,
@@ -365,7 +383,14 @@ document.addEventListener('DOMContentLoaded', async () => {
                         v2_22_unleash_and_challenge: true,
                         v2_23_blueprint_2turn: true,
                         v2_24_abstract_sympathetic_15recipes: true,
-                        v2_25_universal_media_radar: true
+                        v2_28_recipe_audit_hardening: true,
+                        v2_29_de_ch_precision_and_token_opt: true,
+                        v2_25_universal_media_radar: true,
+                        v2_26_deep_research_contacts_mobile: true,
+                        v2_27_tailored_context_and_chip_preserve: true,
+                        v2_30_lean_11_suite_and_fork_labels: true,
+                        v2_31_specialized_and_universal_forks: true,
+                        v2_32_clean_mobile_quick_keys: true
                     });
                 }
             }
@@ -397,8 +422,15 @@ document.addEventListener('DOMContentLoaded', async () => {
         const content = contentInput.value.trim();
         const autoSend = document.getElementById('prompt-auto-send').checked;
         const id = editingIndex >= 0 ? prompts[editingIndex].id : '0000000000000';
-        
-        const mockPrompt = { id, name: name || 'x', content, autoSend };
+        const existingRecipeId = editingIndex >= 0 ? prompts[editingIndex].recipeId : undefined;
+
+        const mockPrompt = {
+            id,
+            name: name || 'x',
+            content,
+            autoSend,
+            ...(existingRecipeId ? { recipeId: existingRecipeId } : {})
+        };
         const usedBytes = calcPromptBytes(mockPrompt);
         const remainingBytes = QUOTA_BYTES_PER_ITEM - usedBytes;
         const charCount = content.length;
@@ -696,7 +728,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         const gistUrl = `https://api.github.com/gists/${gistId}`;
         if (gistEndpointUrlInput) gistEndpointUrlInput.value = gistUrl;
         if (mobileQrCode) {
-            mobileQrCode.src = `https://api.qrserver.com/v1/create-qr-code/?size=150x150&data=${encodeURIComponent(gistUrl)}`;
+            mobileQrCode.src = generateQrSvgDataUri(gistUrl, { size: 150, margin: 4 });
         }
         if (mobileSetupModal) mobileSetupModal.classList.remove('hidden');
     }
@@ -919,6 +951,11 @@ document.addEventListener('DOMContentLoaded', async () => {
             currentCategoryFilter = pill.dataset.cat || 'all';
             renderPrompts();
         });
+        filterBar.addEventListener('wheel', (e) => {
+            if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) {
+                filterBar.scrollLeft += e.deltaY;
+            }
+        }, { passive: true });
     }
 
     // Ensure external links open cleanly in a new browser tab from the popup
@@ -986,8 +1023,8 @@ function renderRecipeInspector(recipe) {
 
     function updateTurnDetail(turn, turnIdx) {
         const chunkTitles = (turn.chunks || []).map(c => {
-            const id = typeof c === 'string' ? c : c.chunkId;
-            return Catalog?.CHUNKS?.[id]?.title || id;
+            const id = typeof c === 'string' ? c : (c.chunkId || c.id);
+            return Catalog?.CHUNKS?.[id]?.title || c.title || id;
         });
         detailBox.innerHTML = `
             <div style="margin-bottom: 3px;"><strong>Schritt ${turnIdx + 1}:</strong> <span style="color: #e2e8f0; font-weight: 600;">${turn.title}</span></div>
@@ -1067,7 +1104,10 @@ async function renderPrompts() {
             if (currentCategoryFilter === 'custom') {
                 if (!isCustomItem) return false;
             } else {
-                if (isCustomItem || !matchedRecipe || matchedRecipe.family !== currentCategoryFilter) return false;
+                const recipeCategorySlug = Catalog?.resolveCategorySlug
+                    ? Catalog.resolveCategorySlug(matchedRecipe?.family)
+                    : (['plan', 'temporal', 'create', 'single'].includes(matchedRecipe?.family) ? 'plan' : (matchedRecipe?.family || 'custom'));
+                if (isCustomItem || !matchedRecipe || recipeCategorySlug !== currentCategoryFilter) return false;
             }
         }
 
@@ -1108,8 +1148,10 @@ async function renderPrompts() {
         div.setAttribute('data-index', originalIdx);
         const matchedRecipe = findMatchingRecipe(prompt);
         const recipeTurns = (matchedRecipe && matchedRecipe.turns) ? matchedRecipe.turns : (prompt.turns || []);
-        if (recipeTurns.length > 0) {
+        if (recipeTurns.length > 1) {
             div.title = `Klicken, um ${recipeTurns.length}-Schritte Workflow zu starten (Turn 1: ${recipeTurns[0]?.title || 'Start'})`;
+        } else if (recipeTurns.length === 1) {
+            div.title = `Klicken, um Direkt-Workflow zu starten (${recipeTurns[0]?.title || 'Start'})`;
         } else {
             div.title = 'Klicken zum Ausführen';
         }
@@ -1143,12 +1185,18 @@ async function renderPrompts() {
         nameSpan.textContent = prompt.name;
         leftDiv.appendChild(nameSpan);
 
-        // Render "X Turns" badge for multi-turn items (both custom r_ and catalog recipes)
-        if (recipeTurns.length > 0) {
+        // Render turn badge for catalog recipes & custom workflows
+        if (recipeTurns.length > 1) {
             const turnBadge = document.createElement('span');
             turnBadge.className = 'recipe-turn-badge';
             turnBadge.title = `${recipeTurns.length}-Schritte Workflow mit Rail & Checkpoints`;
-            turnBadge.textContent = `${recipeTurns.length} Turns`;
+            turnBadge.textContent = `${recipeTurns.length}T`;
+            leftDiv.appendChild(turnBadge);
+        } else if (recipeTurns.length === 1) {
+            const turnBadge = document.createElement('span');
+            turnBadge.className = 'recipe-turn-badge';
+            turnBadge.title = 'Single-Shot Direkt-Prompt';
+            turnBadge.textContent = '1T';
             leftDiv.appendChild(turnBadge);
         }
         
@@ -1343,6 +1391,13 @@ const KNOWN_VARIABLE_METADATA = {
         placeholder: 'z.B. IT-Modernisierung, Medienanfrage, Kampagne...',
         default: '',
         required: true
+    },
+    KANAL_PERSON: {
+        label: 'Kanal / Absender (optional)',
+        description: 'Leer lassen für automatische Erkennung aus dem Mailverlauf oder gezielt vorgeben',
+        placeholder: 'Leer lassen für automatische Erkennung (z.B. Geschäftsleitung, Fachbereich, Unternehmenskanal)',
+        default: '',
+        required: false
     }
 };
 
@@ -1424,16 +1479,29 @@ function openVariableModal(recipe, prompt, buttonEl, tab) {
     const varMode = document.getElementById('var-modal-mode');
     const modeHint = document.getElementById('var-modal-mode-hint');
 
+    const isMultiTurn = Array.isArray(recipe.turns) && recipe.turns.length > 1;
     varTitle.textContent = `${recipe.name} konfigurieren`;
     if (varDesc) {
-        varDesc.textContent = `Parameter für den mehrstufigen Workflow «${recipe.name}» festlegen:`;
+        varDesc.textContent = isMultiTurn
+            ? `Parameter für den mehrstufigen Workflow «${recipe.name}» festlegen:`
+            : `Parameter für den Workflow «${recipe.name}» festlegen:`;
     }
     varFields.replaceChildren();
     varMode.value = 'guided';
 
+    const autopilotOpt = varMode.querySelector('option[value="autopilot"]');
+    if (autopilotOpt) {
+        autopilotOpt.disabled = !isMultiTurn;
+        autopilotOpt.hidden = !isMultiTurn;
+    }
+
     const updateModeHint = () => {
         if (!modeHint) return;
-        if (varMode.value === 'guided') {
+        if (!isMultiTurn) {
+            modeHint.textContent = varMode.value === 'guided'
+                ? 'Startet den Workflow mit Status-Anzeige im Chat-Cockpit.'
+                : 'Direkt-Eingabe ohne Chat-Cockpit.';
+        } else if (varMode.value === 'guided') {
             modeHint.textContent = 'Empfohlen: Stoppt nach jedem Teilschritt für Zwischenprüfungen & Notizen.';
         } else if (varMode.value === 'autopilot') {
             modeHint.textContent = 'Führt alle Workflow-Schritte automatisch nacheinander aus.';

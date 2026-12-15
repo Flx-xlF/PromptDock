@@ -395,7 +395,7 @@
     box-sizing: border-box;
     container-type: inline-size;
     container-name: pd-rail;
-    z-index: 10002;
+    z-index: 2147483646;
     display: none;
     flex-direction: column;
     font-family: 'Inter', system-ui, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
@@ -438,6 +438,7 @@
 /* --- Dynamic Island 36px Capsule --- */
 .pd-pill-minimized,
 .pd-hud-dock.pd-minimized {
+    touch-action: none;
     display: inline-flex;
     flex-direction: row;
     align-items: center;
@@ -547,7 +548,7 @@
     }
     100% { 
         opacity: 1; 
-        transform: scale(1) translateY(0); 
+        transform: none; 
     }
 }
 
@@ -615,15 +616,19 @@
 }
 
 .pd-hud-header {
-    padding: 8px 14px;
+    padding: 7px 10px;
+    border-radius: 14px 14px 0 0;
     border-bottom: 1px solid rgba(255, 255, 255, 0.08);
     background: rgba(255, 255, 255, 0.02);
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
+    gap: 6px;
     cursor: grab;
     user-select: none;
+    touch-action: none;
+    position: relative;
+    z-index: 2;
 }
 
 .pd-hud-header:active,
@@ -662,9 +667,9 @@
     font-size: 16px;
     cursor: pointer;
     line-height: 1;
-    padding: 6px 8px;
-    min-width: 28px;
-    min-height: 28px;
+    padding: 4px 6px;
+    min-width: 24px;
+    min-height: 24px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -681,8 +686,10 @@
 .pd-rail-steps {
     display: flex;
     align-items: center;
-    gap: 6px;
-    overflow-x: auto;
+    gap: 5px;
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
 }
 
 .pd-rail-step {
@@ -698,6 +705,14 @@
 .pd-rail-step.active {
     color: #ffffff;
     font-weight: 600;
+    min-width: 0;
+    overflow: hidden;
+}
+
+.pd-step-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .pd-rail-step.done {
@@ -801,6 +816,7 @@
     font-size: 12px;
     font-family: inherit;
     padding: 4px 0;
+    text-overflow: ellipsis;
 }
 
 .pd-steering-composer input::placeholder,
@@ -829,30 +845,6 @@
 
 .pd-btn-next:hover {
     background: #4f46e5;
-}
-
-.pd-fork-pill,
-.pd-fork-select {
-    height: 24px;
-    font-size: 11px;
-    font-weight: 500;
-    border-radius: 9999px;
-    background: rgba(255, 255, 255, 0.06);
-    border: 1px solid rgba(255, 255, 255, 0.10);
-    color: #cbd5e1;
-    padding: 0 8px;
-    outline: none;
-    cursor: pointer;
-    transition: all 0.15s ease;
-    max-width: 175px;
-    font-family: inherit;
-}
-
-.pd-fork-pill:hover,
-.pd-fork-select:hover {
-    color: #ffffff;
-    background: rgba(255, 255, 255, 0.12);
-    border-color: rgba(255, 255, 255, 0.22);
 }
 
 .pd-primary-btn {
@@ -1062,12 +1054,6 @@
     .pd-step-line {
         width: 8px;
     }
-    .pd-fork-pill,
-    .pd-fork-select {
-        max-width: 115px;
-        font-size: 10px;
-        padding: 0 4px;
-    }
     .pd-hud-body {
         padding: 8px 10px 10px;
     }
@@ -1098,8 +1084,12 @@
 }
 
 @media (max-width: 460px) {
-    #promptdock-rail-container {
+    #promptdock-rail-container:not(.pd-is-minimized) {
         width: calc(100vw - 16px) !important;
+        max-width: calc(100vw - 16px) !important;
+    }
+    #promptdock-rail-container.pd-is-minimized {
+        width: auto !important;
         max-width: calc(100vw - 16px) !important;
     }
     .pd-hud-header {
@@ -1120,12 +1110,6 @@
     }
     .pd-step-line {
         width: 8px;
-    }
-    .pd-fork-pill,
-    .pd-fork-select {
-        max-width: 115px;
-        font-size: 10px;
-        padding: 0 4px;
     }
     .pd-hud-body {
         padding: 8px 10px 10px;

@@ -167,7 +167,6 @@ export const PromptStorage = {
                     name: item.name,
                     family: 'custom',
                     turns: item.turns || [],
-                    forks: item.forks || [],
                     content: item.content || '',
                     autoSend: !!item.autoSend,
                     isCustomRecipe: true
@@ -325,6 +324,9 @@ export const PromptStorage = {
         const resolveCategory = (p, catRecipe) => {
             if (p.category) return p.category;
             const family = p.family || catRecipe?.family;
+            if (Catalog?.resolveCategoryLabel) {
+                return Catalog.resolveCategoryLabel(family);
+            }
             if (family === 'respond') return 'PR & Medien';
             if (family === 'review') return 'Review & Audit';
             if (family === 'plan' || family === 'temporal' || family === 'create' || family === 'single') return 'Planung & Strategie';
@@ -385,6 +387,7 @@ export const PromptStorage = {
         const fileContent = JSON.stringify(v21Payload, null, 2);
         
         // Mobile-optimized key-value dictionary for instant 1-step Shortcuts sync
+        // Keep keys clean (no desktop-only fork suffixes, since mobile Shortcuts runs Express one-shot prompts)
         const quickDict = {};
         for (const item of formattedItems) {
             if (item.name) quickDict[item.name] = item.express || '';

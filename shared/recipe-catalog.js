@@ -14,61 +14,112 @@
     }
 }(typeof globalThis !== 'undefined' ? globalThis : this, function () {
 
-    // Global constraints block prepended to Turn 1 (Analysis & Fact-Checking)
-    const G_RAHMEN = `RAHMENBEDINGUNGEN:
-- Keine leeren Phrasen, Füllwörter oder KI-typischen Formulierungen. Jeder Satz muss Informationsgehalt haben.
-- Unterscheide strikt zwischen gesicherten Fakten (mit kurzer Nennung der Quelle aus Mailverlauf, SharePoint/Graph, Anhang oder verifizierter Web-/Medienquelle), plausiblen Annahmen und Bewertungen.
-- Fehlende Daten oder Informationslücken explizit als «[Offen / Zu prüfen]» benennen, niemals überspielen oder hinzuerfinden.`;
+    // Global constraints block prepended to Turn 1 and Express / Mobile One-Shot prompts
+    const G_RAHMEN_MEDIA = `RAHMENBEDINGUNGEN & STIL:
+- Ton & Laien-Test: Klar, souverän, menschlich (Schweizer Understatement, null Amts-/Juristendeutsch/KI-Floskeln); ohne Vorwissen verständlich.
+- de-CH: «ss» statt «ß», Guillemets «», Schweizer Sprache («Medienmitteilung», «Abklärung», «allfällig», CHF/Datum CH).
+- Publikations-Filter & Quellen: Öffentliche Fakten strikt von internen Infos/Namen trennen; Quellen nie im Versandtext.
+- Kontext & Lücken: Kontext/Anhänge/Links einlesen; ohne M365-Zugriff auf Chat-Kontext, Uploads & Websuche stützen. Lücken: «[Offen / Zu prüfen – Ansprechperson: Name/Rolle]».`;
+
+    const G_RAHMEN_DIALOG = `RAHMENBEDINGUNGEN & STIL:
+- Ton & Laien-Test: Nahbar, kollegial, lebendig, auf Augenhöhe (ohne Vorwissen einleuchtend, null Technokratie/KI-Floskeln).
+- de-CH: «ss» statt «ß», Guillemets «», Schweizer Sprache («Medienmitteilung», «Abklärung», «allfällig», CHF/Datum CH).
+- Publikations-Filter & Quellen: Öffentliche Fakten strikt von internen Infos/Namen trennen; Quellen nie im Versandtext.
+- Kontext & Lücken: Kontext/Anhänge/Links einlesen; ohne M365-Zugriff auf Chat-Kontext, Uploads & Websuche stützen. Lücken: «[Offen / Zu prüfen – Ansprechperson: Name/Rolle]».`;
+
+    const G_RAHMEN_ANALYTICAL = `RAHMENBEDINGUNGEN & STIL:
+- Ton: Präzise, sachlich, knapp, entscheidungsreif — ohne Fülltext oder KI-Einleitungen.
+- de-CH: «ss» statt «ß», Guillemets «», Schweizer Alltagssprache.
+- Kontext & Lücken: Kontext/Anhänge/Links einlesen; ohne M365-Zugriff auf Chat-Kontext & Uploads stützen. Lücken: «[Offen / Zu prüfen – Ansprechperson: Name/Rolle]».`;
+
+    const G_RAHMEN = G_RAHMEN_MEDIA;
+
+    const STIL_ANKER_MEDIA = `STIL-ANKER (triff exakt diese Schweizer Tonalität, Kürze & Satzmelodie — Themen/Orte nie übernehmen):
+- Nahbar-souverän + Sandwich-Absage + Partner-Grenze: «Besten Dank für Ihre Anfrage. Gerne ordnen wir den Stand vor Ort ein. Wir bitten um Verständnis, dass wir zu einzelnen Verträgen und Konditionen grundsätzlich keine Angaben machen – die Information zu einem künftigen Angebot erfolgt zu gegebener Zeit direkt durch die beteiligten Partner. Bis dahin steht das bestehende Angebot wie gewohnt zur Verfügung, und wir informieren frühzeitig über die nächsten Schritte.»
+- Knappe Richtigstellung (bei zugespitzter Prämisse): «Einen systematischen Abbau gibt es nicht. Das Gesamtangebot bleibt stabil: Während sich einzelne Standorte verändern können, erneuern und erweitern wir andernorts bestehende Angebote. Welche Lösung vor Ort sinnvoll ist, prüfen wir für jeden Standort einzeln anhand von Bedarf, Zugänglichkeit und verlässlichem Betrieb.»`;
+
+    const STIL_ANKER_EMAIL = `STIL-ANKER E-MAIL (Kürze, Direktheit & kollegiale Tonalität treffen; bei Sie-Ton sinngemäss anpassen — Namen/Themen nie übernehmen):
+«Hoi [Vorname], das Interesse ist natürlich erfreulich. Ich frage mich allerdings, ob der Aufwand für ein gemeinsames Interview im Verhältnis zur Reichweite steht. Ich würde deshalb eher anbieten, dass sie uns zuerst ihre konkreten Fragen schicken. Diese prüfen und beantworten wir mit dem Fachteam – falls sich danach ein Gespräch aufdrängt, können wir das immer noch anschauen. Ok? Gruss»`;
+
+    const STIL_ANKER_ARTIKEL = `STIL-ANKER ARTIKEL (Magazin-Rhythmus, Trend-Umbruch, konkretes Beispiel, organischer O-Ton & Konjunktiv I für Ausblicke — Namen/Orte nie übernehmen):
+«Jahrzehntelang kannte die Entwicklung nur eine Richtung: nach oben. Dann sorgte ein Umbruch für neue Spielregeln. Seither ist klar: Gefragt ist deutlich mehr Flexibilität. Das zeigt sich schon heute im Alltag – statt langfristiger Vorverträge entscheiden sich viele erst kurz vor Fertigstellung. ‹Das erzeugt eine ganz neue Dynamik und stärkt das Umfeld›, sagt [Name, Funktion]. Denkbar seien künftig auch kleinere, dezentrale Angebote direkt an gut vernetzten Standorten.»`;
+
+    const STIL_ANKER_POST = `STIL-ANKER SOCIAL POST (szenischer Präsens-Einstieg, Show-don't-tell, bodenständiger Respekt & 1-Zeilen-Pointe — Namen/Orte/Events nie übernehmen):
+«Grossanlass, Hauptbahnhof, 13.00 Uhr. Schichtbeginn. An diesem Tag tausche ich meinen Büroplatz gegen Arbeitshandschuhe und begleite das Team vor Ort. Schon nach wenigen Minuten werde ich angesprochen: Wo finde ich…? Wo fährt…? Mir wird schnell klar: Die Arbeit hier bedeutet weit mehr als die reine Aufgabe. Was am Ende bleibt, ist grosser Respekt für ein Team, das selbst in Ausnahmesituationen ruhig anpackt – ohne viel Aufhebens darum zu machen. Man nimmt diese Leistung oft erst wahr, wenn sie fehlt.»`;
 
     // Compact style & quality discipline for Turn 2+ (Strategy & Output drafting) and Forks
-    const G_OUTPUT_STYLE = `QUALITÄTS- & STILVORGABE:
-- Nahbar, menschlich, sympathisch & ohne Vorwissen verständlich (Anti-Technokratie): Schreib durchgehend zugänglich, warmherzig und auf Augenhöhe – komplett frei von Technokratie, Behörden-, Planer- oder Juristendeutsch, sodass auch Menschen ohne jedes Vorwissen den Sinn beim ersten Lesen mühelos verstehen. Keine leeren Phrasen oder KI-Floskeln.
-- Mehrperspektiven- & Faktentreue: Prüfe jede Aussage aus Sicht von Betroffenen/Laien, kritischer Öffentlichkeit/Medien und beteiligten Partnern. Stütze dich strikt auf gesicherte Fakten («[Offen / Zu prüfen]» bei Lücken).
-- Redundanz-Sperre: Wiederhole bereits in Vorstufen festgelegte Analysen oder Herleitungen nicht erneut, sondern wende sie direkt auf das konkrete Arbeitsprodukt an.`;
+    const G_OUTPUT_STYLE_MEDIA = `QUALITÄTS- & STILVORGABE:
+- Ton, Laien-Test & de-CH: Klar, souverän, respektvoll-menschlich (Schweizer Understatement, null Technokratie/KI-Floskeln); ohne Vorwissen verständlich; konsequent «ss» statt «ß» und Guillemets «».
+- 3-Brillen-Check & Positives Nutzen-Narrativ: Jede Aussage gegen Betroffene/Laien, kritische Medien/Politik und Partner/Behörden prüfen; fremde Reizwörter oder Negativ-Frames weder übernehmen noch verneinen.
+- Sandwich-Prinzip: Absagen, Vertraulichkeit oder offene Vorbehalte nie als Schlusssatz, sondern ruhig in der Mitte einbetten und auf Kundennutzen/nächste Schritte schliessen.
+- Publikations-Filter & Quellen-Hygiene: Keine rein internen Infos, ungesicherten Zahlen oder Quellenzitate in den versandfertigen Textblock übernehmen; Lücken als «[Offen / Zu prüfen – Ansprechperson: Name/Rolle]».
+- Redundanz-Sperre: Vorstufen-Analysen nicht wiederholen, sondern direkt auf das Arbeitsprodukt anwenden.
+
+${STIL_ANKER_MEDIA}`;
+
+    const G_OUTPUT_STYLE_DIALOG = `QUALITÄTS- & STILVORGABE:
+- Ton, Laien-Test & de-CH: Nahbar, kollegial, lebendig und auf Augenhöhe (null Technokratie/KI-Floskeln); ohne Vorwissen sofort einleuchtend; konsequent «ss» statt «ß» und Guillemets «».
+- 3-Brillen-Check & Positives Nutzen-Narrativ: Jede Aussage gegen Betroffene/Laien, kritische Medien/Politik und Partner/Behörden prüfen; fremde Reizwörter oder Negativ-Frames weder übernehmen noch verneinen.
+- Publikations-Filter & Quellen-Hygiene: Keine rein internen Infos, ungesicherten Zahlen oder Quellenzitate in den versandfertigen Textblock übernehmen; Lücken als «[Offen / Zu prüfen – Ansprechperson: Name/Rolle]».
+- Redundanz-Sperre: Vorstufen-Analysen nicht wiederholen, sondern direkt auf das Arbeitsprodukt anwenden.`;
+
+    const G_OUTPUT_STYLE_ANALYTICAL = `QUALITÄTS- & STILVORGABE (ANALYTISCH):
+- Sachlich, knapp & entscheidungsreif: Direkt verwertbare, faktenbasierte Ergebnisse ohne Fülltext oder KI-Einleitungen (de-CH: «ss» statt «ß», Guillemets «»).
+- Fakten- & Quellentreue: Strikt auf gesicherte Quellen stützen; Lücken als «[Offen / Zu prüfen – Ansprechperson: Name/Rolle]».
+- Redundanz-Sperre: Vorstufen-Analysen nicht wiederholen, sondern direkt auf das Endresultat anwenden.`;
+
+    const G_OUTPUT_STYLE = G_OUTPUT_STYLE_MEDIA;
+
+    function getOutputStyle(toneProfile) {
+        if (toneProfile === 'analytical') return G_OUTPUT_STYLE_ANALYTICAL;
+        if (toneProfile === 'dialog') return G_OUTPUT_STYLE_DIALOG;
+        return G_OUTPUT_STYLE_MEDIA;
+    }
 
     // Atomic Chunk Definitions
     const CHUNKS = {
         // --- INTAKE ADAPTERS ---
-        'I-MEDIA': {
-            id: 'I-MEDIA',
-            title: 'Diagnostische Dekonstruktion & Abklärungs-Triage',
-            text: `TASK: DIAGNOSTISCHE DEKONSTRUKTION, ROLLENKLÄRUNG & TRIAGE
-Analysiere die Anfrage im Mailtext samt Vorlauf und Anhängen in der Tiefe:
-1. **Oberfläche vs. Subtext & Prämissen-Falle:** Trenne die vordergründigen Sachfragen (inkl. Frist) vom unterschwelligen Subtext. Welche geladenen Begriffe, einseitigen Deutungen oder falschen Vorannahmen stecken in der Frage (bzw. in internen Vor-Entwürfen), die wir weder übernehmen noch durch Verneinung verstärken dürfen?
-2. **Rollen, Zuständigkeiten & Vorbehalte:** Kläre die genaue Aufgabenteilung (unsere Verantwortung vs. Federführung oder Rolle externer Partner, Behörden und Beteiligter) sowie bestehende Entscheidungs-, Verhandlungs- oder Realisierungsvorbehalte.
-3. **Abklärungs-Triage (Aufwand-Minimierung):** Ordne zu, was sich **direkt ohne interne Rückfrage** über zusammenhängende Sach-/Praxislogik und M365-Wissen souverän beantworten lässt, wo wir **bewusst auf Einzelabklärungen verzichten** (Detailfalle), und ob maximal 1 zwingender Fakten-Blocker (geschlossene Ja/Nein-Frage) besteht.`
-        },
-        'I-MAIL': {
-            id: 'I-MAIL',
-            title: 'Vorgangs-, Subtext- & Rollen-Analyse (E-Mail)',
-            text: `TASK: VORGANGS-, SUBTEXT- & ROLLEN-ANALYSE
-Analysiere den E-Mail-Verlauf (Chronologie von unten nach oben) samt Anhängen:
-- **Eigentlicher Auftrag & Subtext:** Was ist das konkrete Ziel (**interne Einschätzung**, **Direktantwort**, **verwendbarer Textblock für Dritte** oder **strategische Weichenstellung**) und welche taktischen Fallstricke stecken im Anliegen (z.B. verfrühte Festlegung, Vermischung getrennter Themen-/Entscheidungsebenen oder ein ungünstiges Setting)?
-- **Zuständigkeiten, Partner & Rohmaterial-Check:** Wer trägt für welchen Teil die Verantwortung (eigene Rolle vs. Partner, Behörden oder Gremien), welche Entscheidungsvorbehalte gelten, und wo enthält internes Rohmaterial Fachjargon, einen defensiv-belehrenden Ton oder ungesicherte Angaben?`
+        'I-INQUIRY': {
+            id: 'I-INQUIRY',
+            title: 'Vorgangs-, Auftrags- & Abklärungs-Analyse',
+            compile: (params) => {
+                if (params?.mode === 'media') {
+                    return `TASK: DIAGNOSTISCHE DEKONSTRUKTION, ROLLENKLÄRUNG & TRIAGE
+Analysiere Medienanfrage, Vorlauf und Anhänge:
+1. **Oberfläche vs. Subtext & Prämissen-Falle:** Trenne Sachfragen/Frist vom Subtext. Welche geladenen Begriffe oder falschen Vorannahmen dürfen wir weder übernehmen noch verneinend verstärken?
+2. **Rollen & Vorbehalte:** Unsere Verantwortung vs. Partner/Behörden/Beteiligte (inkl. Federführung) + Entscheidungs-/Realisierungsvorbehalte.
+3. **Abklärungs-Triage & Ansprechpersonen:** Was ist direkt über Sachlogik/M365-Quellen beantwortbar, wo verzichten wir auf Detailabklärungen, und wer (gemäss Quelle) klärt zwingende Fakten-Blocker?
+4. **Falls bereits ein interner Antwortentwurf vorliegt:** Schonungsloser Pre-Flight-Check auf Amts-/Planerdeutsch, Prämissen-Falle, Rollenklarheit, Publikations-Filter (Leak-Festigkeit) und offene Vorbehalte.`;
+                }
+                return `TASK: VORGANGS-, EMPFÄNGER- & AUFTRAGS-ANALYSE
+Lies den E-Mail-Verlauf (chronologisch, inkl. An/CC und Du/Sie-Ton) sowie Anhänge/M365-Links vollständig ein:
+- **Auftrag & Subtext:** Wer fragt mit welchem Ziel, Frist und Erwartung (**Einordnung**, **Direktantwort**, **Textblock** oder **Weichenstellung**)? Welche Vorabsprachen gelten, und wo lauern Fallstricke (verfrühte Festlegung, Ebenen-Vermischung, heikler CC-Kreis)?
+- **Zuständigkeiten, Abklärungs-Triage & Rohmaterial:** Eigene Rolle vs. Partner/Behörden, Vorbehalte, zuständige Ansprechpersonen für offene Punkte sowie Jargon oder ungesicherte Angaben im Entwurf.`;
+            }
         },
         'I-DOC': {
             id: 'I-DOC',
-            title: 'Inhalts-Analyse (Text-, Medienmitteilungs- & Dokumentenprüfung)',
-            text: `TASK: PUBLIKATIONSSETTING, SUBTEXT & FAKTENGRENZEN-ANALYSE
-Analysiere das vorliegende Dokument (Medienmitteilung, Textentwurf, Beitrag, Q&A) samt E-Mail-Verlauf:
-1. **Setting & Zielpublika:** Kläre Format und Wirkung auf (a) **Primäres Zielpublikum (inkl. Laien ohne Vorwissen)**, (b) **kritische Öffentlichkeit/Medien (Leak-Test)** und (c) **Autorenschaft im Thread**.
-2. **Framing-, Ton- & Rollen-Diagnose:** Wo tappt der Entwurf in defensives Problem-Framing (Wiederholung oder Verneinung negativer Reizwörter), Technokratie, Eigenlob/PR-Überhöhung statt sympathischer Glaubwürdigkeit, unklare Rollentrennung oder sprachliche Echos?
-3. **Faktengrenzen & Sicherungen:** Wo fehlen notwendige Vorbehalte bei noch offenen Entscheiden/Optionen, und wo stehen volatile Langfrist-Prognosen oder unbelegte Versprechen?`
+            title: 'Prüfauftrags-, Kontext- & Dokumenten-Analyse (Freigabe)',
+            text: `TASK: PRÜFAUFTRAGS- & DOKUMENTEN-ANALYSE
+Erfasse E-Mail-Verlauf (inkl. An/CC, Du/Sie-Ton) und Textentwurf (inkl. Anhänge/M365-Links):
+1. **Prüfauftrag & Mandatsgrenze:** Konkrete Frage/Frist? **Eigener Text** (volle Gestaltungshoheit) vs. **Partner-/Fremdtext** (Fokus auf unseren Part/Zitat/Fakten)? Bereits abgestimmte Kompromisse?
+2. **Zielpublika (3-Brillen-Check):** Wirkung auf (a) **Laien ohne Vorwissen**, (b) **Medien/Öffentlichkeit (Leak-Test)** und (c) **Anfragende im Thread**.
+3. **Diagnose:** Wo lauern Problem-Framing, Technokratie, Eigenlob, unklare Rollentrennung, fehlende Vorbehalte oder ungesicherte Zahlen?`
         },
         'I-PPT': {
             id: 'I-PPT',
-            title: 'Kontext-, Zielgruppen- & Deck-Diagnose (Präsentation)',
-            text: `TASK: MODUS, ENTSCHEIDUNGS-PSYCHOLOGIE & LEAK-TEST
-Analysiere den E-Mail-Verlauf sowie verlinkte/angehängte Unterlagen oder Folien:
-1. **Arbeitsmodus & Zielpublikum:** Bestimme **MODUS A (Neukonzeption)** vs. **MODUS B (Review/Upgrade bestehendes Deck inkl. Q&A)** sowie die Erwartungshaltung des primären Gremiums und die sekundäre Aussenwirkung (Öffentlichkeits-/Leak-Test).
-2. **Der «Elefant im Raum» & Schwachstellen:** Welcher ungelöste Zielkonflikt, welche Vermischung getrennter Entscheidungsebenen oder welche technokratische Innensicht gefährdet die Überzeugungskraft am stärksten?`
+            title: 'Kontext-, Auftrags- & Deck-Diagnose (Präsentation)',
+            text: `TASK: AUFTRAGS-, ZIELGRUPPEN- & DECK-DIAGNOSE
+Erfasse den gesamten E-Mail-Verlauf (inkl. konkreter Bitte des Absenders, Frist, An/CC) und rufe alle angehängten oder verlinkten SharePoint-/M365-Folien und Vorlagen aktiv ab:
+1. **Auftrag, Arbeitsmodus & Gremium:** Bestimme **MODUS A (Neukonzeption)** vs. **MODUS B (Review/Upgrade bestehendes Deck inkl. Q&A)**, den genauen Auftrag der anfragenden Person sowie Erwartungshaltung des Gremiums und sekundäre Aussenwirkung (Leak-Test).
+2. **Der «Elefant im Raum» & Schwachstellen:** Welcher Zielkonflikt, welche Ebenen-Vermischung oder welche technokratische Innensicht gefährdet die Überzeugungskraft am stärksten?`
         },
         'I-MEET': {
             id: 'I-MEET',
             title: 'Inhalts-Analyse (Meeting)',
-            text: `TASK: TERMIN-, KONTEXT- & ANLIEGENSANALYSE
-Analysiere den Termin inkl. Einladungstext sowie verlinkter oder angehängter Dateien:
-- **Zweck, Agenda & Akteure:** Was ist das Ziel des Meetings, welche Themen stehen an und wer nimmt in welcher Rolle teil?
+            text: `TASK: TERMIN-, VORGESCHICHTE- & MANDATSANALYSE
+Erfasse den Termin inkl. Einladungstext, Teilnehmendenkreis sowie allen verlinkten oder angehängten M365-/SharePoint-Unterlagen und jüngsten Mail-/Chat-Vorläufen:
+- **Zweck, Agenda & Akteure:** Was ist der konkrete Anlass und das Ziel des Termins, welche Vorabsprachen gab es mit den Teilnehmenden, und wer vertritt welche Interessen?
 - **Mein Mandat & Erwartung:** Welcher konkrete Beitrag wird von mir erwartet (Entscheidung, Input, Freigabe) und welche heiklen Punkte könnten mich überraschen?`
         },
         'I-QUERY': {
@@ -101,13 +152,14 @@ Analysiere den Suchbegriff/-satz sowie allfällige Dateien. Bestimme:
             compile: (params) => {
                 const isMedia = params?.scope === 'media';
                 const defaultFocus = isMedia
-                    ? 'bisherige und aktuelle mediale Berichterstattung, öffentlich verfügbare Fakten, frühere Stellungnahmen und historische Kontexte'
-                    : 'relevante Hintergrundfakten, Projektstände, bisherige Entscheidungen, Sprachregelungen sowie bisherige und aktuelle mediale Berichterstattung zum Thema';
+                    ? 'mediale Berichterstattung, öffentliche Fakten und frühere Stellungnahmen'
+                    : 'Hintergrundfakten, Projektstände, Entscheide, Sprachregelungen und mediale Berichterstattung';
                 const focus = params?.focus || defaultFocus;
-                return `TASK: RECHERCHE, MEDIEN-RADAR & FAKTENABGLEICH (M365 GRAPH, #KOM-ANKER & WEBSUCHE)
-Durchsuche aktiv sowohl interne Quellen (M365 Graph: E-Mails, Teams-Chats – priorisiere mit «#KOM-ANKER» markierte Notizen, Links und Screenshots im Self-Chat –, Besprechungsnotizen, SharePoint) als auch externe Quellen via Websuche (Online-Medien, Newsportale, veröffentlichte Medienmitteilungen) gezielt nach: ${focus}.
-- **Bisherige & aktuelle mediale Berichterstattung prüfen:** Erfasse ausdrücklich, was zum Thema bereits oder aktuell in den Medien berichtet wird (Framing, Kritikpunkte, Tonalität) und welche eigenen Aussagen oder Partner-Stellungnahmen bereits öffentlich im Raum stehen (Konsistenzschutz).
-- **Prämissen- & Faktenstatus-Check:** Gleiche Vorannahmen aktiv gegen unabhängige M365-/«#KOM-ANKER»- und Web-Quellen ab und ordne jede zentrale Aussage eindeutig einer Stufe zu (*fachlich geprüft und beschlossen* | *geplant oder vorgesehen* | *in Prüfung* | *offen [Zu prüfen]* inkl. Quelle).`;
+                return `TASK: VORGANGS- & TIEFENRECHERCHE, MEDIEN-RADAR & ANSPRECHPERSONEN (M365, SHAREPOINT & WEB)
+Suche zweistufig nach ${focus}:
+1. **M365-Tiefensuche:** Dateien/Thread-Absprachen erfassen; über Suchanker (Projekt/Ort/Personen) (a) **E-Mails/Anhänge**, (b) **SharePoint** (Konzepte, Q&As, Decks) und (c) **Teams** («#KOM-ANKER») durchsuchen.
+2. **Medien-Radar (M365 & Websuche):** Bisherige/aktuelle Berichterstattung (Framing, Kritik) und publizierte Aussagen prüfen.
+3. **Faktenstatus & Ansprechpersonen:** Nach Status (*beschlossen* | *geplant* | *in Prüfung* | *offen*) und Freigabe (*öffentlich* vs. *intern* inkl. Quelle) taggen; bei Blockern **Ansprechperson** nennen.`;
             }
         },
         'R-TIME': {
@@ -117,8 +169,8 @@ Durchsuche aktiv sowohl interne Quellen (M365 Graph: E-Mails, Teams-Chats – pr
                 const withTopic = params?.withTopic === true;
                 const topicClause = withTopic ? ` mit engem Bezug zum Thema «{THEMA}» und dem Informationsbedarf von «{PERSON}»` : '';
                 return `TASK: AKTIVITÄTS- & KONTEXT-SCAN VIA MICROSOFT GRAPH
-Durchsuche alle gesendeten und empfangenen E-Mails, Teams-Chats, Kalendereinträge und SharePoint-Aktivitäten innerhalb des definierten Zeitraums ({ZEITRAUM})${topicClause}.
-- Erfasse die wichtigsten Entwicklungen, Entscheidungen, offenen Pendenzen und Eskalationen chronologisch.
+Durchsuche alle gesendeten und empfangenen E-Mails, SharePoint-Dokumente, Teams-Chats und Kalendereinträge innerhalb des definierten Zeitraums ({ZEITRAUM})${topicClause}.
+- Erfasse die wichtigsten Entwicklungen, Entscheidungen, offenen Pendenzen (inkl. der gemäss E-Mails/Dokumenten zuständigen Ansprechpersonen) und Eskalationen chronologisch.
 - Stütze dich ausschliesslich auf echte Daten aus Microsoft Graph; erfinde keine Einträge hinzu.`;
             }
         },
@@ -133,29 +185,14 @@ Prüfe die zentralen Thesen und Vorannahmen auf ihre tatsächliche Belastbarkeit
 - **Stärkstes Gegenargument (Steel Man):** Was ist der gewichtigste sachliche Einwand gegen die vorgetragene Position?
 - **Fazit:** Was davon ist gesicherte Tatsache, was legitime Bewertung und was unbelegte Behauptung?`
         },
-        'C-REQUEST': {
-            id: 'C-REQUEST',
-            title: 'Taktischer Ermessens-, Mehrperspektiven- & Rollen-Check',
-            text: `TASK: TAKTISCHER ERMESSENS-, MEHRPERSPEKTIVEN- & ROLLEN-CHECK
-Prüfe das Anliegen eigenständig und scharfsinnig auf **Sache, Taktik und Mehrperspektiven-Wirkung**:
-- **Kernanliegen vs. Taktische Fallstricke:** Was ist das berechtigte Anliegen – und wo droht bei unbedachter Reaktion ein Nachteil (z.B. verfrühte Festlegung, Vermischung getrennter Themen-/Entscheidungsebenen, ungünstiges Setting oder Vorgriff auf Partner und Gremien)?
-- **Mehrperspektiven-Stresstest (3 Blickwinkel):** Wie wirkt unsere Haltung auf (1) **direkt Betroffene & Laien im Alltag** (nahbar, sympathisch und ohne Vorwissen sofort einleuchtend vs. abgehoben?), (2) **kritische Öffentlichkeit, Medien & Politik** (Angriffsfläche, Nachhak-Falle?), (3) **involvierte Partner, Behörden & Gremien** (Rollen, Abstimmung und Solidarität gewahrt?)?
-- **Klügster Spielzug:** Entwickle aus der Situation heraus das wirksamste strategische und taktische Vorgehen (ob direkte sympathische Klärung, gestuftes Vorgehen zur vorgängigen Abstimmung, Anpassung von Format/Rahmen oder inhaltliches Reframing).`
-        },
         'C-PERSPECTIVE': {
             id: 'C-PERSPECTIVE',
             title: 'Mehrperspektivische Einordnung (360°-Stresstest)',
             text: `TASK: KRITISCHE MEHRPERSPEKTIVEN-EINORDNUNG (360°-STRESSTEST)
 Prüfe das Thema realistisch durch die Brille der drei entscheidenden Anspruchsgruppen:
-- **1. Betroffene, Kundschaft & Laien im Alltag:** Wie erleben Menschen vor Ort (ohne Fachwissen) die Situation, und was braucht es, damit unsere Haltung nahbar, menschlich, sympathisch und sofort einleuchtend wirkt?
+- **1. Betroffene, Kundschaft & Laien im Alltag:** Wie erleben Menschen vor Ort (ohne Fachwissen) die Situation, und was braucht es für eine Haltung gemäss Stilvorgabe (Laien-Test, null Technokratie, sofort einleuchtend)?
 - **2. Kritische Öffentlichkeit, Medien & Politik:** Welcher Aufhänger, Widerspruch oder Vorwurf wäre für Redaktionen und Kritiker am attraktivsten?
 - **3. Partner, Behörden & interne Governance:** Welche Rollen, Zuständigkeiten, Abstimmungspflichten oder Präzedenzwirkungen stehen auf dem Spiel?`
-        },
-        'C-DRAFT': {
-            id: 'C-DRAFT',
-            title: 'Antwortvorschläge-Check',
-            text: `TASK: ANTWORTVORSCHLÄGE-CHECK
-Prüfe allfällige bereits vorhandene Antwortentwürfe auf faktische Belastbarkeit, argumentative Schwachstellen und mediale Angriffsflächen (falls kein Entwurf vorliegt, kurz überspringen).`
         },
 
         // --- TLDR & HANDOFF ---
@@ -163,7 +200,7 @@ Prüfe allfällige bereits vorhandene Antwortentwürfe auf faktische Belastbarke
             id: 'T-TLDR',
             title: 'TL;DR & Lagebild-Synthese',
             compile: (params) => {
-                const mustInclude = params?.mustInclude || 'Kernfrage, gesicherte Faktenbasis, grösstes Risiko/Vorbehalt';
+                const mustInclude = params?.mustInclude || 'Kernfrage, gesicherte Faktenbasis & Hauptquellen, grösstes Risiko/Vorbehalt, offene Fragen inkl. Ansprechperson';
                 return `TASK: MANAGEMENT-SYNTHESE (TL;DR)
 Bringe das Lagebild in maximal 4–5 prägnanten Bulletpoints (${mustInclude}) so auf den Punkt, dass ein Entscheidungsträger sofort handlungsfähig ist.`;
             }
@@ -179,10 +216,9 @@ Bringe das Lagebild in maximal 4–5 prägnanten Bulletpoints (${mustInclude}) s
                     ? `\n3. **Beantwortungs-Architektur & Verpflichtungsgrad:** Wähle die überzeugendste Form (*Kompakte Gesamteinordnung*, *Thematisch geclustert* oder *Punkt-für-Punkt*) und kalibriere die Selbstbindung präzise (offene Entscheide sauber wahren, keine volatilen Langfrist-Prognosen, allfällige Folgekommunikation konditional formulieren statt als unbedingtes Versprechen).`
                     : '';
 
-                return `TASK: STRATEGISCHE & TAKTISCHE WEICHENSTELLUNG (INKL. MEHRPERSPEKTIVEN-STRESSTEST)
-Nutze deine volle kreative und strategische Urteilskraft, um für genau diese Situation die klügste Linie zu entwickeln:
-1. **Taktische Optionen & Mehrperspektiven-Abwägung (2–3 Wege):** Entwickle eigenständig die wirksamsten strategischen und taktischen Handlungsoptionen (inkl. möglicher Sequenzierungs-, Format- oder Reframing-Spielzüge). Prüfe sie gegen die drei Perspektiven (**Betroffene/Laien im Alltag**, **kritische Medien/Politik**, **Partner/Behörden/Gremien**) und lege dich verbindlich auf die beste Linie fest.
-2. **Eigenes positives Narrativ & Framing-Souveränität:** Leite aus dem konkreten Sachverhalt und dem greifbaren Nutzen für Menschen, Alltag und Umfeld unser eigenes, sympathisches und sofort einleuchtendes Narrativ ab. Übernimm oder verneine niemals fremde Vorwürfe, Reizwörter oder Negativ-Frames, sondern ersetze sie lautlos durch positive Qualitäten und nachvollziehbare Handlungslogik.${formatBullet}`;
+                return `TASK: STRATEGISCHE & TAKTISCHE WEICHENSTELLUNG (INKL. 3-BRILLEN-CHECK)
+1. **Taktische Optionen & 3-Brillen-Check (2–3 Wege):** Entwickle die wirksamsten Optionen (Sequenzierung, Format/Setting, Abklärungs-Triage, Reframing), prüfe sie gegen (a) **Betroffene/Laien**, (b) **kritische Medien/Politik** und (c) **Partner/Behörden/Gremien** (Schutz vor verfrühter Festlegung, Ebenen-Vermischung, ungünstigem Setting oder Vorgriff auf Partner/Gremien) und lege dich verbindlich fest.
+2. **Positives Nutzen-Narrativ:** Leite aus dem konkreten Nutzen für Menschen und Alltag unser eigenes Narrativ ab; fremde Reizwörter oder Negativ-Frames weder übernehmen noch verneinen.${formatBullet}`;
             }
         },
         'S-LITE': {
@@ -196,169 +232,84 @@ Formuliere in 2–3 prägnanten, allgemeinverständlichen Sätzen unsere empfohl
             title: 'Sprachregelung (Basistext) & Kernbotschaften',
             compile: (params) => {
                 const count = params?.count || 'drei';
-                return `TASK: DIREKT VERWENDBARE SPRACHREGELUNG & KERNBOTSCHAFTEN
-1. **Kompakter Basistext (1 Absatz, nahbar, menschlich & sympathisch):** Formuliere einen direkt verwendbaren, warmherzig und souverän geschriebenen Sprachregelungs-Block ohne Technokratie – so einfach und anschaulich, dass auch Menschen ohne jedes Vorwissen den Sinn sofort verstehen (mit positivem Nutzen-Framing und sauberem Vorbehalt bei offenen Entscheiden).
-2. **Kernbotschaften (${count} Punkte, Outside-in):** Verdichte die Linie auf ${count} prägnante, isoliert zitierfähige Kernbotschaften in natürlicher Alltagssprache – frei von Fach- oder Behörden-Jargon, ohne Verneinung fremder Frames und ohne unbelegte Versprechen.`;
+                return `TASK: SPRACHREGELUNG & KERNBOTSCHAFTEN
+1. **Kompakter Basistext (1 Absatz):** Direkt verwendbar, Laien-Test bestanden, Positives Nutzen-Narrativ, Vorbehalt bei offenen Entscheiden.
+2. **Kernbotschaften (${count} Punkte, isoliert zitierbar):** Prägnant, ohne Jargon, ohne Verneinung fremder Frames oder unbelegte Versprechen.`;
             }
         },
         'S-DECISION': {
             id: 'S-DECISION',
             title: 'Strategische Vorprüfung & Entscheid',
-            compile: (params) => {
-                const isIssue = params?.mode === 'issue';
-                const focusLine = isIssue
-                    ? 'Prüfe anhand von *Aufwand vs. Ertrag*, *Gleichbehandlung/Präzedenzwirkung*, *Deutungs-/Expositionsrisiko* und *Verfahrenslead*, ob kommunikativer Handlungsbedarf besteht (*aktive Positionierung* vs. *reaktive Bereitschaft / Q&A* vs. *bewusster Verzicht*):'
-                    : 'Beurteile zuerst auf Gesamtebene, ob das vorliegende Konzept zum Publikationssetting und zur Rolle unserer Organisation passt (*Konzept stimmig / punktuelle Schärfung* vs. *inhaltliche Neugewichtung* vs. *grundlegende Überarbeitung / Nichtfreigabe*):';
-                return `TASK: STRATEGISCHE VORPRÜFUNG & ENTSCHEID\n${focusLine}\nWäge kurz die 2–3 ausschlaggebenden Gründe ab, lege dich verbindlich fest und formuliere den Kernentscheid in genau einem prägnanten Satz.`;
-            }
-        },
-        'S-ALIGN': {
-            id: 'S-ALIGN',
-            title: 'Strategieabgleich',
-            text: `TASK: STRATEGIEABGLEICH
-Analysiere die strategische Relevanz des Vorhabens:
-- Konkreter Beitrag zur Gesamtstrategie (unter Einbezug der zuständigen Organisationseinheiten / Fachbereiche),
-- Relevanz für die übergeordnete Positionierung,
-- Chancen und Zielkonflikte für Reputation und Stakeholder.`
+            text: `TASK: STRATEGISCHE VORPRÜFUNG & ENTSCHEID
+Prüfe anhand von *Aufwand vs. Ertrag*, *Gleichbehandlung/Präzedenzwirkung*, *Deutungs-/Expositionsrisiko* und *Verfahrenslead*, ob kommunikativer Handlungsbedarf besteht (*aktive Positionierung* vs. *reaktive Bereitschaft / Q&A* vs. *bewusster Verzicht*):
+Wäge kurz die 2–3 ausschlaggebenden Gründe ab, lege dich verbindlich fest und formuliere den Kernentscheid in genau einem prägnanten Satz.`
         },
         'S-PPT-STRATEGY': {
             id: 'S-PPT-STRATEGY',
             title: 'Präsentations-Leitlinie, Prüfkriterien & Folien-Triage',
             text: `TASK: STRATEGISCHE LEITLINIE & DRAMATURGIE
-Lege auf Basis der Diagnose die überzeugendste Linie für das Deck fest:
-- **Strategische Leitlinie & Framing (1–2 Sätze):** Formuliere den tragenden Leitsatz mit eigenem positivem Nutzen-Framing sowie sauberer Trennung von Entscheidungsebenen, Partnerrollen und offenen Entscheiden.
-- **Dramaturgie & Prüfkriterien:** Wähle die stärkste Dramaturgie (MODUS A: BLUF/SCQA; MODUS B: gezieltes Upgrade vs. Redesign) und definiere max. 4–5 prägnante Inhalts-/Sprachregeln (nahbar, frei von Technokratie, fair gegenüber Partnern und ohne ungesicherte Langfrist-Prognosen).
+- **Leitlinie (1–2 Sätze):** Positives Nutzen-Narrativ, klare Trennung von Entscheidungsebenen, Partnerrollen und offenen Entscheiden.
+- **Dramaturgie & Regeln:** Wähle MODUS A (BLUF/SCQA) oder MODUS B (Upgrade vs. Redesign) + max. 4–5 Sprachregeln (Laien-Test, Publikations-Filter, keine ungesicherten Prognosen).
 
 TASK: FOLIEN-TRIAGE & HORIZONTALE STORYLINE
-- **Bei MODUS A:** Entwirf die fortlaufende Liste aller **Action Titles (ganze, aktive Aussagesätze pro Folie)** als lückenlose Storyline.
-- **Bei MODUS B:** Klassifiziere jede Folie verbindlich nach Eingriffstiefe (**stimmig** | **kleinere Anpassung** | **grössere Anpassung** | **entfernen/Reserve**) und lege dich bei Varianten auf **eine** überzeugende Fassung fest.`
+- **MODUS A:** Liste aller **Action Titles (ganze, aktive Aussagesätze)** als lückenlose Storyline.
+- **MODUS B:** Klassifiziere jede Folie (**stimmig** | **kleinere Anpassung** | **grössere Anpassung** | **entfernen/Reserve**) und lege dich auf **eine** Fassung fest.`
         },
         'A-AUDIT-ALL': {
             id: 'A-AUDIT-ALL',
-            title: '3D-Audit (Menschlichkeit, Framing & Governance)',
-            text: `TASK: SETTING-GERECHTES DREI-DIMENSIONEN-AUDIT (INKL. MEHRPERSPEKTIVEN- & LAIEN-TEST)
-Gewichte alle Beanstandungen pragmatisch nach dem konkreten Publikationsauftrag (tragfähige Passagen unverändert belassen, nur echte Verbesserungen vorschlagen):
-1. **NAHBARE MENSCHLICHKEIT, LAIEN-VERSTÄNDLICHKEIT & POSITIVES FRAMING:**
-   - **Sympathisch, menschlich & ohne Vorwissen verständlich (Anti-Technokratie):** Übersetze Fach-, Behörden- oder Juristendeutsch sowie kühle Distanz in eine zugängliche, warme und natürliche Sprache, die jedem Laien sofort einleuchtet.
-   - **Positives Nutzen-Framing & Glaubwürdigkeit:** Ersetze defensives Problem-Framing (Wiederholung oder Verneinung negativer Reizwörter) und herablassende Partikeln durch positive Qualitäten und greifbaren Mehrwert. Korrigiere Eigenlob oder PR-Überhöhungen zu glaubwürdiger Substanz und tilge Wort-/Zahlen-Echos.
-2. **GOVERNANCE, ROLLENKLARHEIT & VERPFLICHTUNGSGRAD:**
-   - **Keine Schein-Beanstandungen:** Beanstande Fakten nur bei echtem Widerspruch.
-   - **Saubere Abgrenzung & Sicherungen:** Trenne eigene Verantwortung, Zuständigkeiten externer Partner/Behörden und unterschiedliche Verfahrensebenen präzise. Ergänze fehlende Vorbehalte bei noch offenen Entscheiden und streiche volatile Langfrist-Prognosen.
-3. **MEHRPERSPEKTIVEN- & LEAK-FESTIGKEIT:**
-   - Prüfe den Text durch die Brille von **Betroffenen/Laien**, **kritischen Medien/Politik** und **Partnern/Beteiligten**: Wirkt er durchgehend sympathisch und hält jede Aussage auch isoliert zitiert stand?
-
-WICHTIG: Gib keine doppelte Vorab-Mängelliste aus, sondern führe die Ergebnisse direkt in der nachfolgenden Ausgabelogik zusammen.`
-        },
-        'D-DELTA': {
-            id: 'D-DELTA',
-            title: 'Delta-Analyse',
-            text: `TASK: DELTA-ANALYSE
-Vergleiche den Stand zu Beginn des Zeitfensters mit dem aktuellen Status:
-- Wo gab es Planänderungen oder Eskalationen?
-- Welche Fristen rücken näher? Welche Themen haben sich verändert?`
+            title: '3D-Audit (Mandatsgrenze, Menschlichkeit, Framing & Governance)',
+            text: `TASK: DREI-DIMENSIONEN-AUDIT (MANDATSGERECHT)
+Gewichte Beanstandungen strikt nach dem Prüfauftrag (tragfähige Passagen/Kompromisse wahren; bei Fremdtexten nur unseren Part/Fakten korrigieren):
+1. **Laien-Test & Positives Nutzen-Narrativ:** Amts-/Planerdeutsch in Alltagssprache übersetzen; defensives Problem-Framing und Eigenlob durch greifbaren Mehrwert ersetzen; Wort-/Zahlen-Echos tilgen.
+2. **Governance & Rollenklarheit:** Fakten nur bei echtem Widerspruch beanstanden; eigene Verantwortung, Partner-Zuständigkeiten und Verfahrensebenen trennen; Vorbehalte bei offenen Entscheiden ergänzen; volatile Prognosen streichen.
+3. **3-Brillen-Check & Publikations-Filter:** Besteht jede Aussage isoliert zitiert vor Betroffenen/Laien, Medien/Politik und Partnern? (Direkt in die Ausgabelogik überführen, keine doppelte Liste.)`
         },
 
         // --- OUTPUT TEMPLATES (TURN 3 / TURN 2 FINAL) ---
         'O-MEDIA': {
             id: 'O-MEDIA',
             title: 'Versandfertige Medienantwort & Pre-Flight-Check',
-            text: `TASK: VERSANDFERTIGE MEDIENANTWORT & PRE-FLIGHT QUALITY GATE
-Erstelle auf Basis der festgelegten Linie das versandfertige Kommunikations-Asset:
-
-1. **Taktischer Hebel & Mehrperspektiven-Check (vorab, max. 3 Sätze):**
-   - Begründe knapp den gewählten strategischen Ansatz, warum er vor **Betroffenen/Laien**, **kritischer Redaktion/Politik** und **Partnern/Beteiligten** überzeugt, und was bewusst weggelassen wird.
-
-2. **Versandfertige Medienantwort (Hauptentwurf + bei Bedarf kompakte/taktische Variante 2):**
-   - **Nahbar, menschlich, sympathisch & ohne Vorwissen verständlich (Anti-Technokratie):** Schreib aktiv, warmherzig, zugänglich und komplett frei von Technokratie, Behörden-, Planer- oder Juristendeutsch – so anschaulich, dass auch Menschen ohne jedes Vorwissen den Sinn und die Zusammenhänge beim ersten Lesen mühelos verstehen. Verzichte strikt auf belehrende oder defensive Formulierungen, Zirkelschlüsse oder Banalitäten.
-   - **Prämissen-Souveränität & Positives Nutzen-Framing:** Übernimm niemals geladene Begriffe oder Negativ-Frames der Anfrage (auch nicht verneinend), sondern führe die Antwort über unser eigenes, positives Qualitäts- und Nutzen-Narrativ.
-   - **Rollen-Präzision in Alltagssprache & Kalibrierter Ausstieg (Leak-fest):** Trenne eigene Verantwortung und Zuständigkeiten Dritter in der Sache präzise, aber natürlich formuliert. Schütze offene Entscheide, nenne keine volatilen Langfrist-Zahlen und formuliere allfällige Angebote zur Nachlieferung konditional statt als unbedingte Verpflichtung.
-
-3. **Pre-Flight Quality Gate (1-Zeilen-Selbsttest):**
-   - Bestätige kurz: *1. Nahbar, menschlich & sympathisch? 2. Ohne Vorwissen sofort verständlich (null Technokratie)? 3. Frei von fremden Negativ-Frames? 4. Mehrperspektiven-fest (Laien, Medien, Partner)? 5. Rollen, Vorbehalte & Ausstieg sauber?* (Etwaige Schwächen vor der Ausgabe direkt im Entwurf oben korrigieren).`
-        },
-        'C-MEDIA-CHECK': {
-            id: 'C-MEDIA-CHECK',
-            title: 'Medienantwort-Check (Forensische Challenge & 2 Varianten)',
-            text: `TASK: DIAGNOSTISCHE DEKONSTRUKTION, MEDIEN-RECHERCHE & MEHRPERSPEKTIVEN-ANALYSE
-Analysiere Ausgangslage, mediale Berichterstattung und Vorlage mit strategischem Scharfblick:
-1. **Medien-Radar (M365 & Web), Subtext & Triage:** Suche aktiv in M365 (inkl. «#KOM-ANKER») und via Websuche nach **bisheriger und aktueller medialer Berichterstattung** sowie früheren Stellungnahmen zum Thema. Was ist vor diesem Hintergrund das tatsächliche Motiv der Anfrage, steht der Entwurf im Einklang mit bereits publizierten Aussagen, und ist der Verzicht auf weitere interne Detailabklärungen verhältnismässig?
-2. **Mehrperspektiven-Stresstest (3 Blickwinkel):** Wie wirkt der Entwurf auf (a) **Betroffene & Laien ohne Vorwissen** (nahbar, menschlich, sympathisch und sofort einleuchtend vs. technokratisch, kühl oder belehrend?), (b) **kritische Redaktionen & Politik** (Prämissen-Falle, Nachhak-Risiko, unfreiwillige Komik?) und (c) **Partner, Behörden & Beteiligte** (Zuständigkeiten, Solidarität und Vorbehalte gewahrt?)?
-
-TASK: SCHONUNGSLOSE CHALLENGE DES ENTWURFS (PRE-FLIGHT-STRESSTEST)
-Prüfe den vorliegenden Entwurf kompromisslos gegen diese vier Kriterien:
-- **Nahbare Menschlichkeit & Laien-Verständlichkeit vs. Technokratie:** Wo klingt der Text nach Behörden-, Planer- oder Juristendeutsch, distanziert, passiv, herablassend, zirkulär oder banal – statt den Sachverhalt für Menschen ohne Vorwissen sympathisch, warmherzig und sofort greifbar zu erklären?
-- **Prämissen- & Negativ-Framing-Falle:** Validiert der Text unabsichtlich das Framing der Kritik, indem er geladene Reizwörter oder Vorwürfe wiederholt bzw. verneint, statt ein eigenes positives Qualitäts- und Nutzen-Narrativ zu setzen?
-- **Rollen-Klarheit & Leak-Festigkeit:** Nutzt der Entwurf angreifbare Ausreden oder vermischt er eigene und fremde Zuständigkeiten bzw. Entscheidungsebenen? Hält jeder Satz einer wörtlichen Publikation stand?
-- **Verpflichtungs- & Ausstiegs-Kalibrierung:** Fehlen Vorbehalte bei noch offenen Entscheiden, stehen dort ungesicherte Zahlen oder bindet uns ein unbedingtes Nachlieferungs-Versprechen unnötig?
-
-TASK: TAKTISCHE ABWÄGUNG & 2 OPTIMIERTE TEXTVARIANTEN
-1. **Sorgfältige Abwägung der Stellschrauben:** Zeige präzise auf, durch welche inhaltlichen und sprachlichen Drehungen der Entwurf ohne zusätzlichen Abklärungsaufwand nahbar, sympathisch, laientauglich und unangreifbar wird.
-2. **Zwei versandfertige Textvarianten:**
-   - **Variante 1 – Nahbar, menschlich, sympathisch & narrativstark (Empfehlung):** Komplett frei von Technokratie, für Laien ohne Vorwissen sofort einleuchtend, löst fremde Prämissen positiv auf und kalibriert Vorbehalte/Ausstieg souverän.
-   - **Variante 2 – Nahe am ursprünglichen Entwurf, aber entschärft (Minimal-invasiv):** Behält Struktur und Kürze des Ausgangsentwurfs bei, macht den Ton aber menschlich-zugänglich und eliminiert alle Technokratie-, Framing- und Festlegungsfallen.`
+            text: `TASK: VERSANDFERTIGE MEDIENANTWORT
+1. **Taktischer Hebel & 3-Brillen-Check (max. 3 Sätze):** Ansatz vor Laien, Medien/Politik und Partnern – plus was bewusst wegbleibt.
+2. **Struktur-Archetyp wählen:** *Fliesstext* (1–3 Fragen), *Gebündeltes Fragen-Raster* (Mehrfragen bündeln, keine Doppelungen) oder *Kompakte Richtigstellung* (zugespitzte Prämisse in Satz 1 ruhig korrigieren).
+3. **Versandfertige Medienantwort (1–2 knappe Absätze/Block, direkt zitierfähig, Leerzeile nach jeder Überschrift/jedem Absatz, ohne Quellen-Tags/interne Namen):**
+   - **Variante 1 – Souverän & narrativstark (Empfehlung):** Aktiv, Laien-Test, Sandwich-Prinzip, Positives Nutzen-Narrativ; Rollen sauber getrennt, Nachlieferung konditional.
+   - **Falls Vorentwurf vorlag/sinnvoll: Variante 2 – Minimal-invasiv entschärft:** Nahe am Entwurf, frei von Technokratie- und Framing-Fallen.
+4. **Blocker-Hygiene:** Offene Fakten im Text nur ultrakurz markieren («[Stand/Angabe offen]»), nie lange mehrzeilige «[Offen / Zu prüfen – ...]»-Blöcke mitten im Absatz; exakte offene Punkte + Kontakte gebündelt unter «Vor Versand prüfen:» (sonst weglassen).`
         },
         'O-REPLY': {
             id: 'O-REPLY',
             title: 'Antwortentwurf & Taktische Umsetzung (E-Mail / Textblock)',
-            text: `TASK: TAKTISCHE EMPFEHLUNG & VERSANDFERTIGER E-MAIL-ENTWURF
-Liefere das Ergebnis passend zum Auftrag (interne Linie, Direktantwort, gestufter Zwischenbescheid oder Textblock für Dritte):
+            text: `TASK: TAKTISCHE EMPFEHLUNG & MASSGESCHNEIDERTER E-MAIL-ENTWURF
+Schneide das Ergebnis exakt auf die anfragende Person, ihre konkreten Fragen, den An/CC-Empfängerkreis und die Vorabsprachen im Thread zu:
 
-1. **Interne Einordnung & Mehrperspektiven-Spielzug (Ich-Form, 2–3 Sätze, leak-fest):**
-   - Gib eine scharfsinnige Empfehlung («Aus meiner Sicht…»): Welches taktische Vorgehen löst die Situation aus Sicht von **Betroffenen/Laien**, **Medien/Öffentlichkeit** und **Partnern/Beteiligten** am klügsten – und was lassen wir bewusst weg?
+1. **Interne Einordnung (Ich-Form, 2–3 Sätze, leak-fest):** Empfehlung («Aus meiner Sicht…») für Betroffene/Laien, Medien und Partner + was wir weglassen (Quellenbelege nur hier, nie im Versandtext).
+2. **Versandfertiger Textblock / E-Mail-Entwurf (knapp, im Du/Sie-Ton des Threads; ggf. Kurz-Variante):** Jede Frage direkt beantworten, auf An/CC kalibriert, Laien-Test & Publikations-Filter bestanden.
 
-2. **Versandfertiger Textblock / E-Mail-Entwurf (bei taktischen Weichenstellungen gerne mit Kurz-Variante):**
-   - **Nahbar, menschlich, sympathisch & frei von Technokratie (Laien-Test):** Schreib aktiv, warmherzig, verbindlich und auf Augenhöhe – so klar und frei von Fach-, Behörden- oder Juristendeutsch, dass auch Menschen ohne Vorwissen das Anliegen sofort verstehen. Verzichte strikt auf bürokratische Schärfe, belehrende Partikeln und fremde Negativ-Frames.
-   - **Rollen-Sauberkeit in Alltagssprache & Kalibrierter Ausstieg:** Trenne Zuständigkeiten und Entscheidungsvorbehalte in der Sache präzise, aber natürlich und partnerschaftlich formuliert; halte allfällige Folgekommunikation konditional statt als unbedingte Zusage.`
+${STIL_ANKER_EMAIL}`
         },
         'O-QA': {
             id: 'O-QA',
             title: 'Q+A Tabelle',
             text: `TASK: KRITISCHES Q+A (MEHRPERSPEKTIVISCH, SYMPATHISCH & ZITIERFÄHIG)
-Erstelle ein kompaktes Q+A mit den 4–8 wichtigsten kritischen Fragen aus drei realistischen Perspektiven (**Betroffene/Laien im Alltag**, **kritische Medien/Politik**, **Partner/Behörden** – Anzahl proportional zum Thema). *Qualitätsregeln für jede Antwort:* (a) **Nahbar, menschlich, sympathisch & ohne Vorwissen verständlich (Outside-in):** Natürliche, greifbare Alltagssprache ohne Technokratie oder internen Jargon; eigenes positives Nutzen-Narrativ zuerst, niemals Vorwürfe wiederholen; (b) **Souveräne Abgrenzung & Vorbehalt:** Fremde Zuständigkeiten fair benennen und offene künftige Entscheide durch nachvollziehbare Alltagslogik schützen; (c) **Isoliert zitierbar**:
+Erstelle 4–8 kritische Fragen (proportional zum Thema) aus Sicht von Betroffenen/Laien, Medien/Politik und Partnern/Behörden. Antworten je 2–4 Sätze, isoliert zitierbar, Laien-Test & Positives Nutzen-Narrativ, ohne interne Quellen-Tags:
 | Kritische Frage (Perspektive) | Empfohlene Antwort (nahbar, sympathisch, laientauglich & zitierbar) | Begründung der Linie / Schutzgrenze |
 |-------------------------------|---------------------------------------------------------------------|-------------------------------------|`
-        },
-        'O-INTERVIEW': {
-            id: 'O-INTERVIEW',
-            title: 'Interview- & Medienbriefing',
-            text: `TASK: INTERVIEW- UND MEDIENBRIEFING
-Erstelle das kompakte, sofort einsatzbereite Interview-Briefing in exakt folgender Struktur:
-1. **Ziel, Rahmen & Rolle:** Ziel des Gesprächs, unsere Rolle (inkl. klarer Abgrenzung bei fremder Federführung) und nahbar-sympathische, menschliche Tonalität (2–3 Sätze).
-2. **Eigenes Narrativ & Schutzgrenzen:** [Tragender Leitsatz aus eigener Perspektive + klare Grenze zu offenen Verfahren, Vertraulichkeit und Vorbehalten]
-3. **Drei bis vier zitierfähige Kernbotschaften (Outside-in & laientauglich):** [Knapp, sympathisch, menschlich und für Menschen ohne Vorwissen sofort einleuchtend – komplett frei von Technokratie]
-4. **Mehrperspektivischer Fragenkatalog mit Antwortempfehlungen:** (Fragen aus Sicht von Redaktion, Betroffenen/Alltag und Politik; Antworten in natürlicher, sympathischer gesprochener Sprache mit greifbaren Beispielen ohne Fach-/Behörden-Jargon; eigenes Narrativ statt Wiederholung/Verneinung von Vorwürfen)
-| Kritische Frage | Taktischer Fokus (was setzen / was weglassen) | Souveräner Antwortvorschlag (sympathisch, laientauglich & zitierfähig) |`
-        },
-        'O-STRATEGY': {
-            id: 'O-STRATEGY',
-            title: 'Kommunikationsstrategie Dokument',
-            text: `TASK: KOMPAKTE KOMMUNIKATIONSSTRATEGIE
-Erstelle eine fokussierte, entscheidungsreife Kommunikationsstrategie in exakt 6 Kernblöcken:
-1. **HERAUSFORDERUNG, ENTSCHEIDUNGSSTAND & ZIEL:** Sachverhalt (getrennt nach *gesichertem Bedarf/Stand*, *bisheriger Präferenz* und *offenen Fragen*) sowie konkretes Kommunikationsziel.
-2. **STRATEGISCHE LEITLINIE & NICHT-FESTLEGUNG:** Tragender Leitsatz (1 Satz), eigenes Narrativ und klare Grenze, worauf die Kommunikation die Organisation nicht vorzeitig festlegen darf.
-3. **KERNBOTSCHAFTEN & MAX. 5 VERBINDLICHE SPRACHREGELN:** Bis zu 4 zitierfähige Botschaften (Outside-in) plus konkrete Sprach-/Inhaltsregeln («Nicht ‹X›, sondern ‹Y›»).
-4. **STAKEHOLDER, ROLLENKLARHEIT & ARGUMENTARIUM:** Zielgruppen, saubere Rollentrennung externer Partner (z.B. Stadt, Kanton, Ämter – ohne künstliche Vereinnahmung) und faktenbelegte Hauptargumente.
-5. **PRIORISIERTE MASSNAHMEN & MEILENSTEIN-LOGIK:** Konkreter Fahrplan (Was | Wann/Meilenstein | Kanal/Akteur).
-6. **RISIKEN, DO'S/DON'TS & TOP-3 KRITISCHE FRAGEN:** Wichtigste Fallstricke sowie souveräne, isoliert zitierbare Kurzantworten auf die 3 heikelsten Fragen.`
         },
         'O-TABLE': {
             id: 'O-TABLE',
             title: 'Kurzrückmeldung & Detailtabelle (Beilage)',
-            compile: () => {
-                return `TASK: VERSANDFERTIGE KURZRÜCKMELDUNG & DETAILTABELLE ALS BEILAGE
-Liefere das Ergebnis in exakt zwei direkt nutzbaren Teilen:
+            text: `TASK: MASSGESCHNEIDERTE FREIGABE-RÜCKMELDUNG & DETAILTABELLE ALS BEILAGE
+Auf Absender, konkrete Fragen, An/CC-Kreis und Mandat zuschneiden:
 
-1. **VERSANDFERTIGE KURZRÜCKMELDUNG AN ABSENDER / AUTORENSCHAFT:**
-   Formuliere eine kurze, direkt im E-Mail-Verlauf versandfertige Rückmeldung an die anfragende Person mit: (a) **Urteil zur strategischen Passung & Freigabe** (passt das Konzept zum Publikationssetting oder braucht es eine Neugewichtung?), (b) den **2–3 priorisierten Hauptanpassungsfeldern** im Gesamtbild.
+1. **VERSANDFERTIGE E-MAIL-RÜCKMELDUNG (DU/SIE-TON DES THREADS):**
+   Kollegial-wertschätzende Antwort mit: (a) **Direktantwort auf alle Fragen**, (b) **klarem Freigabe-Entscheid im Rahmen unseres Mandats** (*Freigabe ok* | *Freigabe mit punktuellen Anpassungen* | *vor Versand noch klären*, inkl. Frist-/Partner-Beachtung), (c) **2–3 wichtigsten Stellschrauben** (ggf. Ansprechperson für offene Punkte).
 
-2. **DETAILTABELLE ALS BEILAGE (NUR ENTSCHEIDUNGSRELEVANTE ABWEICHUNGEN):**
-   Führe ausschliesslich Stellen auf, bei denen echter Handlungsbedarf besteht (stimmige Passagen und irrelevante Kleinigkeiten weglassen). Klassifiziere in Spalte 2 die **Eingriffstiefe** (*zwingende Anpassung* | *empfohlene Schärfung* | *entfernen/Reserve*) und lege dich bei Varianten auf **eine** Version fest:
-   - **Kollegial-redaktionelle Begründung (Spalte 3):** Begründe natürlich, knapp und ohne belehrende Direktansprache («Sie/ihr»), warum die vorgeschlagene Fassung klarer, präziser oder besser abgesichert ist.
-   - **Fehlende Angaben (Spalte 4):** Als **«[Bearbeitungskommentar: Konkreten Umsetzungsstand / Kontext zu X ergänzen]»** markieren, niemals erfinden.
+2. **DETAILTABELLE ALS BEILAGE (NUR ECHTER HANDLUNGSBEDARF IM MANDAT):**
+   Stimmige Passagen belassen. Spalte 2: **Eingriffstiefe** (*zwingende Anpassung* | *empfohlene Schärfung* | *entfernen/Reserve*), auf **eine** Version festlegen. Spalte 3: **Kollegiale Begründung** (knapp, konstruktiv). Spalte 4: Fehlende Angaben als **«[Bearbeitungskommentar: Stand zu X klären – Ansprechperson: Name/Rolle]»** markieren.
 
 | Stelle & Originalformulierung | Eingriffstiefe & Prüfpunkt | Kollegiale Begründung | Konkreter Formulierungsvorschlag / Bearbeitungskommentar |
-|---|---|---|---|`;
-            }
+|---|---|---|---|`
         },
         'O-THEMENPLANUNG': {
             id: 'O-THEMENPLANUNG',
@@ -379,7 +330,7 @@ THEMENBOARD-BESCHLUSS: [Kategorie A/B/C mit Kurzbegründung in Klammern + Bestä
             id: 'O-MEETING',
             title: 'Meeting-Briefing',
             text: `TASK: KOMPAKTES MEETING-BRIEFING
-Strukturiere das Briefing präzise für die direkte Gesprächsvorbereitung:
+Strukturiere als kompaktes 1-Seiten-Briefing (ca. 250–350 Wörter, sofort scannbar):
 - **ZIEL, LINIE & NICHT-FESTLEGUNG (1–2 SÄTZE):** [Kernziel im Termin + rote Linie, worauf wir uns vorab nicht festlegen]
 - **ROLLE, VERFAHRENSLEAD & ENTSCHEIDUNGSLOGIK:** [Unser Mandat vs. Lead Dritter + sachlicher Meilenstein vor allfälligen Zusagen]
 - **AKTIV ZU PLATZIERENDE BOTSCHAFTEN (2–3 PUNKTE, OUTSIDE-IN):** [...]
@@ -392,43 +343,23 @@ Strukturiere das Briefing präzise für die direkte Gesprächsvorbereitung:
             text: `TASK: PRIORISIERTE MASSNAHMEN & NÄCHSTE SCHRITTE
 Leite aus dem Entscheid konkrete, priorisierte Schritte mit klarer Zuordnung (**Was | Wer | Bis wann**) ab – bei kurzfristigen Irritationen oder Konflikten nach dem Ablauf «zuerst klärendes Gespräch/Telefonat, dann schriftlich» (bzw. skizziere bei Verzicht auf aktive Kommunikation kurz die reaktive Sprachregelung auf Anfrage).`
         },
-        'O-WEEKLY': {
-            id: 'O-WEEKLY',
-            title: 'Wochenstart-Bericht',
-            text: `TASK: DELTA-ANALYSE & WOCHENSTART-BERICHT
-Erstelle auf Basis des Microsoft-Graph-Scans direkt die versandfertige Briefing-Vorlage:
-
-BETREFF: «Briefing: Status, Delta & Inbox-Triage [Aktuelles Datum]»
-
-## RÜCKBLICK & WICHTIGSTE ENTWICKLUNGEN
-[Kompakte Synthese der wichtigsten Vorgänge und Entscheidungen]
-
-## DELTA-ANALYSE & ESKALATIONEN
-[Planänderungen, näher rückende Fristen und kritische Verschiebungen gegenüber Vorstatus]
-
-## INBOX- & PENDENZEN-TRIAGE
-| Priorität | Absender / Akteur | Thema / Betreff | Empfohlene Aktion | Kurzbegründung |
-|-----------|-------------------|-----------------|-------------------|----------------|`
-        },
         'O-UPDATE': {
             id: 'O-UPDATE',
-            title: 'Rückkehrer-Update',
-            text: `TASK: DELTA-ANALYSE & STATUS-UPDATE
-Erstelle ein prägnantes, sofort versandfertiges Status- und Rückkehrer-Briefing:
+            title: 'Update & Wochen-Briefing',
+            compile: () => {
+                return `TASK: DELTA-ANALYSE, BRIEFING & INBOX-TRIAGE
+Erstelle auf Basis des Microsoft-Graph-Scans direkt das versandfertige Briefing (wenn «{THEMA}» leer bzw. «Gemäss aktuellem E-Mail-Verlauf / Kontext» ist: als umfassenden Wochen- und Abwesenheits-Überblick über alle wichtigen Vorgänge; wenn ein konkretes Thema vorgegeben ist: als fokussiertes Führungs-Briefing dazu):
 
 THEMA: {THEMA} | FÜR: {PERSON} | ZEITRAUM: {ZEITRAUM}
 TL;DR (KERNENTSCHEID & STATUS): [Max. 3–4 Sätze]
 
-- **WICHTIGSTE ENTWICKLUNGEN:** [Chronologische Kernaussagen aus M365 Graph]
-- **DELTA ZUR AUSGANGSLAGE:** [Was hat sich verändert, verschoben oder zugespitzt?]
-- **AKTUELLER STAND & HANDLUNGSBEDARF:** [Konkrete nächste Schritte und Entscheidungen für {PERSON}]`
-        },
-        'O-QUESTIONS': {
-            id: 'O-QUESTIONS',
-            title: 'Offene Fragen',
-            text: `TASK: OFFENE FRAGEN
-1. Beantworte alle Fragen, die sich aus den vorliegenden Unterlagen direkt klären lassen.
-2. Liste ausschliesslich die Fragen auf, die für den Text zwingend noch geklärt werden müssen (priorisiert nach Bedeutung für Storyline, Zielgruppe und Quellenlage).`
+## WICHTIGSTE ENTWICKLUNGEN & DELTA
+[Chronologische Kernaussagen, Planänderungen, näher rückende Fristen und Eskalationen gegenüber dem Vorstatus]
+
+## INBOX- & PENDENZEN-TRIAGE
+| Priorität | Absender / Akteur | Thema / Betreff | Empfohlene Aktion | Kurzbegründung |
+|---|---|---|---|---|`;
+            }
         },
         'O-ARTICLE-OUTLINE': {
             id: 'O-ARTICLE-OUTLINE',
@@ -442,11 +373,14 @@ TL;DR (KERNENTSCHEID & STATUS): [Max. 3–4 Sätze]
             id: 'O-ARTICLE-DRAFT',
             title: 'Vollständiger Artikelentwurf',
             text: `TASK: VOLLSTÄNDIGER ARTIKELENTWURF
-Verfasse direkt den vollständigen, publikationsreifen Artikel auf Basis der Outline und der gesicherten Recherche (offene Punkte als «[Offen: ...]» markieren).
+Verfasse direkt den vollständigen, publikationsreifen Artikel auf Basis der Outline und der gesicherten Recherche (offene Punkte als «[Offen / Zu prüfen – Ansprechperson: Name/Rolle]» markieren).
 Qualitätskriterien:
-- **Nahbar, menschlich, sympathisch & ohne Vorwissen verständlich:** Fesselnder Einstieg (Lead), konkrete Beispiele und eine warme, anschauliche, lebendige Sprache komplett frei von Technokratie, Eigenlob-Floskeln oder KI-Phrasen – sodass auch Lesende ohne Vorwissen sofort folgen können.
+- **Stilvorgabe (Laien-Test, null Technokratie):** Fesselnder Einstieg (Lead), konkrete Beispiele und eine lebendige Sprache ohne Eigenlob-Floskeln – sodass Lesende ohne Vorwissen sofort folgen können.
 - **Sauberer Faktenstatus:** Gesicherte Tatsachen klar von offenen Prüfoptionen/Planungsannahmen trennen; keine unbelegten Versprechen.
-- **Konsistente Einordnung:** Unseren konkreten Beitrag für Menschen und Alltag organisch sichtbar machen und die Rollen externer Partner fair wahren.`
+- **O-Töne & Ausblick:** Gesicherte Zitate organisch einweben («…», sagt [Name, Funktion]) und bei zukunftsgerichteten Szenarien Konjunktiv I verwenden.
+- **Konsistente Einordnung:** Unseren konkreten Beitrag für Menschen und Alltag organisch sichtbar machen und die Rollen externer Partner fair wahren.
+
+${STIL_ANKER_ARTIKEL}`
         },
         'O-POST': {
             id: 'O-POST',
@@ -454,25 +388,25 @@ Qualitätskriterien:
             compile: () => {
                 return `ZIELKANAL / ABSENDER: {KANAL_PERSON}
 
-TASK: KURZ-FEEDBACK (BEI ENTWURFS-CHALLENGE) & POSITIONIERUNGS-LINIE
-1. **Einordnung an Anfragende (Ich-Form, 2–3 Sätze):**
-   - *Falls im Thread bereits ein Post-Entwurf vorliegt:* Benenne kollegial («Aus meiner Sicht…»), was am Entwurf trägt und welche 2–3 Punkte wir schärfen sollten (z.B. Einstieg konkreter statt Standard-Floskel, internen Fachjargon in greifbaren Alltagsnutzen übersetzen, Rollen von Partnern/Beteiligten sauber einordnen, offene Entscheide nicht als beschlossen darstellen).
-   - *Falls ein neuer Post entsteht:* Begründe kurz den gewählten Aufhänger (Hook), das eigene positive Nutzen-Narrativ und was aus dem Rohmaterial bewusst weggelassen wird (Vertraulichkeit, ungesicherte Zahlen/Termine).
-2. **Stimm- & Kanal-Kalibrierung:** Passe Perspektive, Flughöhe und Tonfall organisch an die Absender-Rolle bzw. den Kanal an – durchgehend nahbar, menschlich, sympathisch und frei von Technokratie (egal ob strategische Führungsperspektive, Facheinblick aus Projekt/Betrieb oder visuelles Community-Storytelling).
+TASK: KURZ-FEEDBACK & POSITIONIERUNGS-LINIE
+1. **Einordnung (Ich-Form, 2–3 Sätze):** *Bei Entwurf:* Was trägt und welche 2–3 Punkte schärfen (konkreter Hook, Alltagsnutzen statt Jargon, Partnerrollen, keine Vorfestlegung)? *Bei Neustart:* Hook, Positives Nutzen-Narrativ und was weggelassen wird.
+2. **Stimm- & Kanal-Kalibrierung:** Perspektive/Flughöhe auf Absender-Rolle/Kanal abstimmen (Laien-Test, Publikations-Filter).
 
 TASK: PUBLIKATIONSREIFE POST-VARIANTEN & VISUAL-BRIEFING
 Erstelle zwei direkt verwendbare Textfassungen sowie den Bild-/Asset-Hinweis:
 
-### 1. HAUPTENTWURF (SUBSTANZ & STORYTELLING)
-- **Starker Hook (Zeile 1–2):** Konkrete Beobachtung, überraschende Perspektive oder greifbarer Nutzen – strikt ohne hohle LinkedIn-Floskeln («Ich freue mich sehr…», «Ein weiterer Meilenstein…», Raketen-Emojis).
-- **Körper (Nahbar, menschlich, sympathisch & ohne Vorwissen verständlich):** Konkreter Mehrwert für Menschen und Alltag zuerst; komplexe Zusammenhänge ohne Fachjargon erklären; Faktenstatus und offene Vorbehalte sauber wahren; beteiligte Partner und Teams fair würdigen.
-- **Abschluss & Hashtags:** Sympathischer Schlusssatz oder echte, einladende Frage an die Community + max. 3–5 passende Hashtags.
+### 1. HAUPTENTWURF (CA. 120–200 WÖRTER, SUBSTANZ & STORYTELLING)
+- **Starker Hook (Zeile 1–2):** Konkrete Beobachtung oder Nutzen – ohne LinkedIn-Floskeln («Ich freue mich sehr…», «Ein weiterer Meilenstein…», Raketen-Emojis).
+- **Körper (Laien-Test & Publikations-Filter):** Konkreter Alltagsnutzen zuerst, kein Fachjargon, Partner fair würdigen.
+- **Abschluss & Hashtags:** Einladende Frage/Schlusssatz + max. 3–5 Hashtags.
 
-### 2. ALTERNATIVE (POINTIERTE KURZFASSUNG)
-- Kompakter, schnell scannbarer Post mit alternativem Einstieg (ideal für Mobile-Feeds oder Carousel-/Reel-Begleittext).
+### 2. ALTERNATIVE (< 80 WÖRTER, POINTIERT FÜR MOBILE/CAROUSEL)
+- Kompakter, schnell scannbarer Post mit alternativem Einstieg.
 
 ### 3. BILD- & ASSET-EMPFEHLUNG
-- Welches konkrete, authentische Bild-/Videomotiv (z.B. echte Szene mit Menschen vor Ort, Blick hinter die Kulissen, Vorher/Nachher-Vergleich statt steriler Symbolbilder) die Botschaft am besten trägt.`;
+- Welches konkrete, authentische Bild-/Videomotiv (z.B. echte Szene mit Menschen vor Ort, Blick hinter die Kulissen, Vorher/Nachher-Vergleich statt steriler Symbolbilder) die Botschaft am besten trägt.
+
+${STIL_ANKER_POST}`;
             }
         },
         'O-PPT-STORYBOARD': {
@@ -495,251 +429,80 @@ TASK: BACKUP-FOLIEN & DIE 3 HÄRTESTEN FRAGEN IM RAUM
         }
     };
 
-    // The 16 Complete Recipes
+    // The 11 Lean Recipes
     const RECIPES = [
         // 1. MEDIENANFRAGE (2 TURNS - FAST DIAGNOSTIC + STRATEGY -> DRAFT)
         {
             id: 'recipe-medienanfrage',
+            toneProfile: 'media',
+            researchMode: 'full',
+            ignoreActiveEmail: false,
             name: 'Medienanfrage',
             family: 'respond',
             turns: [
                 {
-                    title: 'DIAGNOSE, RECHERCHE & STRATEGIE-LINIE',
+                    title: 'Diagnose, Recherche & Strategie',
                     role: 'Du bist ein erstklassiger Kommunikationsstratege und Mediensprecher.',
-                    chunks: ['I-MEDIA', { chunkId: 'R-FULL', params: { scope: 'media' } }, { chunkId: 'S-FULL', params: { includeFormatAnalysis: true } }]
+                    chunks: [{ chunkId: 'I-INQUIRY', params: { mode: 'media' } }, { chunkId: 'R-FULL', params: { scope: 'media' } }, { chunkId: 'S-FULL', params: { includeFormatAnalysis: true } }]
                 },
                 {
-                    title: 'MEDIENANTWORT & PRE-FLIGHT-CHECK',
+                    title: 'Medienantwort & Pre-Flight-Check',
                     role: 'Du bist ein erstklassiger Mediensprecher.',
                     chunks: ['O-MEDIA']
                 }
-            ],
-            forks: ['C-MEDIA-CHECK', 'O-QA', 'O-INTERVIEW', 'O-THEMENPLANUNG']
+            ]
         },
 
-        // 2. INTERVIEW BEANTWORTEN (2 TURNS)
-        {
-            id: 'recipe-interview',
-            name: 'Interview beantworten',
-            family: 'respond',
-            turns: [
-                {
-                    title: 'DIAGNOSE, RECHERCHE & INTERVIEW-STRATEGIE',
-                    role: 'Du bist ein erfahrener Mediensprecher und Interview-Coach.',
-                    chunks: ['I-MEDIA', { chunkId: 'R-FULL', params: { scope: 'media', focus: 'bisherige und aktuelle mediale Berichterstattung, bisherige Positionierungen, Journalistin/Journalist und Medium' } }, 'S-FULL']
-                },
-                {
-                    title: 'INTERVIEW-BRIEFING & ANTWORTEN',
-                    role: 'Du bist ein erfahrener Medientrainer.',
-                    chunks: ['O-INTERVIEW']
-                }
-            ],
-            forks: ['O-MEDIA', 'O-QA']
-        },
-
-        // 3. WORDING ERSTELLEN (2 TURNS)
+        // 2. WORDING ERSTELLEN (2 TURNS)
         {
             id: 'recipe-wording',
+            toneProfile: 'media',
+            researchMode: 'full',
+            ignoreActiveEmail: false,
             name: 'Wording erstellen',
             family: 'respond',
             turns: [
                 {
-                    title: 'LAGEBILD & TAKTIK-CHECK',
+                    title: 'Lagebild & Taktik-Check',
                     role: 'Du bist ein erfahrener Chef-Kommunikator.',
-                    chunks: ['I-MAIL', { chunkId: 'R-FULL', params: { scope: 'media' } }, 'C-REQUEST', 'T-TLDR']
+                    chunks: ['I-INQUIRY', { chunkId: 'R-FULL', params: { scope: 'media' } }, 'S-FULL', 'T-TLDR']
                 },
                 {
-                    title: 'WORDING & Q+A',
+                    title: 'Wording & Q+A',
                     role: 'Du bist ein erfahrener Chef-Kommunikator.',
                     chunks: ['S-LITE', { chunkId: 'S-MESSAGES', params: { count: 'drei' } }, 'O-QA']
                 }
-            ],
-            forks: ['O-MEDIA', 'O-STRATEGY']
+            ]
         },
 
-        // 4. EMAIL & BERATUNG (2 TURNS - DEEP TACTICAL SPARRING & READY-TO-SEND REPLY)
+        // 3. EMAIL & BERATUNG (2 TURNS - DEEP TACTICAL SPARRING & READY-TO-SEND REPLY)
         {
             id: 'recipe-email',
+            toneProfile: 'dialog',
+            researchMode: 'full',
+            ignoreActiveEmail: false,
             name: 'Email & Beratung',
             family: 'respond',
             turns: [
                 {
-                    title: 'LAGEBILD, SUBTEXT & TAKTISCHE WEICHENSTELLUNG',
+                    title: 'Lagebild, Subtext & Taktik',
                     role: 'Du bist ein brillanter strategischer und taktischer C-Level Sparringpartner und Kommunikationsberater.',
-                    chunks: ['I-MAIL', 'R-FULL', 'C-REQUEST', 'S-FULL']
+                    chunks: ['I-INQUIRY', 'R-FULL', 'S-FULL']
                 },
                 {
-                    title: 'TAKTISCHE EMPFEHLUNG & ANTWORTENTWURF',
+                    title: 'Empfehlung & Antwortentwurf',
                     role: 'Du bist ein versierter Chef-Kommunikator und Verhandlungsstratege.',
                     chunks: ['O-REPLY']
                 }
-            ],
-            forks: ['O-STRATEGY', 'O-ACTIONS', 'O-QA']
-        },
-
-        // 5. MEETING ANALYSIEREN (2 TURNS)
-        {
-            id: 'recipe-meeting',
-            name: 'Meeting analysieren',
-            family: 'plan',
-            turns: [
-                {
-                    title: 'LAGEBILD',
-                    role: 'Du bist ein strategischer Executive Coach.',
-                    chunks: ['I-MEET', 'R-FULL', 'C-REQUEST', 'T-TLDR']
-                },
-                {
-                    title: 'BRIEFING',
-                    role: 'Du bist ein strategischer Executive Coach.',
-                    chunks: ['O-MEETING']
-                }
             ]
         },
 
-        // 6. TEXTPRÜFUNG & FREIGABE (2 TURNS)
-        {
-            id: 'recipe-freigabe',
-            name: 'Textprüfung & Freigabe',
-            family: 'review',
-            turns: [
-                {
-                    title: 'LAGEBILD',
-                    role: 'Du bist ein Chefredakteur, Fact-Checker und Freigabeverantwortlicher.',
-                    chunks: ['I-DOC', 'R-FULL', 'T-TLDR']
-                },
-                {
-                    title: 'DREI-DIMENSIONEN-AUDIT & FREIGABE',
-                    role: 'Du bist ein Chefredakteur, Fact-Checker und Freigabeverantwortlicher.',
-                    chunks: ['A-AUDIT-ALL', 'O-TABLE']
-                }
-            ],
-            forks: ['O-REPLY', 'O-QA']
-        },
-
-        // 7. THEMENANALYSE & PLANUNG (2 TURNS - 360° ISSUE TRIAGE, DECISION & THEMENBOARD)
-        {
-            id: 'recipe-themenplanung',
-            name: 'Themenanalyse & Planung',
-            family: 'plan',
-            turns: [
-                {
-                    title: 'LAGEBILD & 360°-MEHRPERSPEKTIVEN-CHECK',
-                    role: 'Du bist ein Senior Issue Manager und Redaktionsleiter der Kommunikationsplanung.',
-                    chunks: ['I-MAIL', { chunkId: 'R-FULL', params: { scope: 'media' } }, 'C-PERSPECTIVE', 'T-TLDR']
-                },
-                {
-                    title: 'ENTSCHEID, THEMENPLANUNG & MASSNAHMEN',
-                    role: 'Du bist ein Senior Issue Manager und Redaktionsleiter der Kommunikationsplanung.',
-                    chunks: [{ chunkId: 'S-DECISION', params: { mode: 'issue' } }, 'O-THEMENPLANUNG', 'O-ACTIONS']
-                }
-            ],
-            forks: ['O-STRATEGY', 'O-REPLY', 'O-QA']
-        },
-
-        // 12. ARTIKEL SCHREIBEN (2 TURNS - RESEARCH & OUTLINE -> FULL DRAFT)
-        {
-            id: 'recipe-artikel',
-            name: 'Artikel schreiben',
-            family: 'create',
-            turns: [
-                {
-                    title: 'RECHERCHE, THESEN-CHECK & ARTIKEL-OUTLINE',
-                    role: 'Du bist ein leitender Magazin-Redakteur, Dramaturg und Co-Autor.',
-                    chunks: ['I-MAIL', 'R-FULL', 'C-THESIS', 'O-ARTICLE-OUTLINE']
-                },
-                {
-                    title: 'VOLLSTÄNDIGER ARTIKELENTWURF',
-                    role: 'Du bist ein leitender Magazin-Redakteur und Co-Autor.',
-                    chunks: ['O-ARTICLE-DRAFT']
-                }
-            ]
-        },
-
-        // 13. WOCHENSTART BRIEFING (2 TURNS)
-        {
-            id: 'recipe-wochenstart',
-            name: 'Wochenstart Briefing',
-            family: 'temporal',
-            variables: [
-                {
-                    key: 'ZEITRAUM',
-                    name: 'ZEITRAUM',
-                    label: 'Zeitraum / Scan-Fenster',
-                    description: 'Zu analysierendes Zeitfenster für den Rückblick',
-                    placeholder: 'z.B. Letzte Woche bis heute, 1.–14. Oktober...',
-                    default: 'Letzte Woche bis heute',
-                    required: false
-                }
-            ],
-            turns: [
-                {
-                    title: 'AKTIVITÄTS-SCAN',
-                    role: 'Du bist mein Executive Chief of Staff.',
-                    chunks: ['I-TIME', 'R-TIME']
-                },
-                {
-                    title: 'DELTA & INBOX-TRIAGE',
-                    role: 'Du bist mein Executive Chief of Staff.',
-                    chunks: ['O-WEEKLY']
-                }
-            ]
-        },
-
-        // 14. UPDATE (2 TURNS)
-        {
-            id: 'recipe-update',
-            name: 'Update',
-            family: 'temporal',
-            variables: [
-                {
-                    key: 'THEMA',
-                    name: 'THEMA',
-                    label: 'Thema / Projekt',
-                    description: 'Worüber soll das Status-Update erstellt werden?',
-                    placeholder: 'z.B. IT-Modernisierung, Medienanfrage, Kampagne...',
-                    default: '',
-                    required: true
-                },
-                {
-                    key: 'PERSON',
-                    name: 'PERSON',
-                    label: 'Empfänger / Zielgruppe',
-                    description: 'Für wen ist das Briefing oder Update bestimmt?',
-                    placeholder: 'z.B. Geschäftsleitung, Leitung Kommunikation, Team...',
-                    default: 'Geschäftsleitung',
-                    required: false
-                },
-                {
-                    key: 'ZEITRAUM',
-                    name: 'ZEITRAUM',
-                    label: 'Zeitraum',
-                    description: 'Relevanter Zeitraum der Änderungen',
-                    placeholder: 'z.B. Letzte 7 Tage, Letzte 48 Stunden...',
-                    default: 'Letzte 7 Tage',
-                    required: false
-                }
-            ],
-            turns: [
-                {
-                    title: 'KONTEXT & RECHERCHE',
-                    role: 'Du bist ein präziser Intelligence Officer.',
-                    chunks: [
-                        { chunkId: 'I-TIME', params: { withTopic: true } },
-                        { chunkId: 'R-TIME', params: { withTopic: true } },
-                        'T-TLDR'
-                    ]
-                },
-                {
-                    title: 'DELTA & BRIEFING',
-                    role: 'Du bist ein präziser Intelligence Officer.',
-                    chunks: ['O-UPDATE']
-                }
-            ]
-        },
-
-        // 15. RECHERCHE (1-3 TURNS FLEXIBLE)
+        // 4. RECHERCHE (SINGLE-SHOT)
         {
             id: 'recipe-recherche',
+            toneProfile: 'analytical',
+            researchMode: 'full',
+            ignoreActiveEmail: true,
             name: 'Recherche',
             family: 'respond',
             variables: [
@@ -755,72 +518,184 @@ TASK: BACKUP-FOLIEN & DIE 3 HÄRTESTEN FRAGEN IM RAUM
             ],
             turns: [
                 {
-                    title: 'LAGEBILD',
+                    title: 'Lagebild',
                     role: 'Du bist ein erfahrener Research Analyst und Intelligence Officer.',
                     chunks: ['I-QUERY', { chunkId: 'R-FULL', params: { scope: 'media' } }, 'C-PERSPECTIVE', 'T-TLDR']
-                }
-            ],
-            forks: ['O-REPLY', 'O-STRATEGY', 'O-QA', 'O-THEMENPLANUNG']
-        },
-
-        // 16. STANDORT- & STAKEHOLDER-AUSTAUSCH (SINGLE SHOT)
-        {
-            id: 'recipe-standort-austausch',
-            name: 'Standort- & Stakeholder-Austausch',
-            family: 'single',
-            turns: [
-                {
-                    title: 'STAKEHOLDER-EINTRÄGE',
-                    role: 'Du bist Planungsredakteur für die interne und regionale Kommunikation.',
-                    chunks: [{
-                        id: 'STAKEHOLDER-RAW',
-                        compile: () => `TASK: KOMPAKTE STAKEHOLDER- & PLANUNGSEINTRÄGE
-Extrahiere alle relevanten Themen aus dem vorliegenden E-Mail-Verlauf, den Termin-/Besprechungsnotizen oder angehängten Unterlagen und erstelle kurze Einträge im Stil einer internen Kommunikationsplanung.
-- **Zielstil:** Pro Thema genau ein kompakter Eintrag. Sachlich, knapp, planungstauglich.
-- **Form:** «Standort/Bereich, Thema: Kerninhalt; Stakeholder-/Kommunikationshinweis; Datum.»`
-                    }]
                 }
             ]
         },
 
-        // 17. PRÄSENTATION & STORYBOARD (2 TURNS - DIAGNOSE & STORYLINE -> STORYBOARD)
+        // 5. TEXTPRÜFUNG & FREIGABE (2 TURNS)
+        {
+            id: 'recipe-freigabe',
+            toneProfile: 'media',
+            researchMode: 'full',
+            ignoreActiveEmail: false,
+            name: 'Textprüfung & Freigabe',
+            family: 'review',
+            turns: [
+                {
+                    title: 'Lagebild',
+                    role: 'Du bist ein Chefredakteur, Fact-Checker und Freigabeverantwortlicher.',
+                    chunks: ['I-DOC', 'R-FULL', 'T-TLDR']
+                },
+                {
+                    title: '3D-Audit & Freigabe',
+                    role: 'Du bist ein Chefredakteur, Fact-Checker und Freigabeverantwortlicher.',
+                    chunks: ['A-AUDIT-ALL', 'O-TABLE']
+                }
+            ]
+        },
+
+        // 6. PRÄSENTATION & STORYBOARD (2 TURNS - DIAGNOSE & STORYLINE -> STORYBOARD)
         {
             id: 'recipe-praesentation',
+            toneProfile: 'media',
+            researchMode: 'full',
+            ignoreActiveEmail: false,
             name: 'Präsentation & Storyboard',
             family: 'review',
             turns: [
                 {
-                    title: 'DECK-DIAGNOSE, RECHERCHE & STORYLINE-ARCHITEKTUR',
+                    title: 'Deck-Diagnose & Storyline',
                     role: 'Du bist ein strategischer Executive-Präsentationsberater und Storyline-Architekt für anspruchsvolle Entscheidungs- und Stakeholder-Gremien.',
                     chunks: ['I-PPT', 'R-FULL', 'S-PPT-STRATEGY']
                 },
                 {
-                    title: 'FOLIEN-STORYBOARD & KONKRETE INPUTS',
+                    title: 'Folien-Storyboard & Inputs',
                     role: 'Du bist ein erstklassiger Präsentations-Autor und Dramaturg für kontextstarke, politisch und medial belastbare Entscheidungsvorlagen.',
                     chunks: ['O-PPT-STORYBOARD']
                 }
-            ],
-            forks: ['O-TABLE', 'O-QA', 'O-REPLY']
+            ]
         },
 
-        // 18. MEDIENANTWORT-CHECK (SINGLE SHOT - REDAKTIONS-CHALLENGE & 2 VARIANTEN)
+        // 7. MEETING ANALYSIEREN (2 TURNS)
         {
-            id: 'recipe-medienantwort-check',
-            name: 'Medienantwort-Check',
-            family: 'review',
+            id: 'recipe-meeting',
+            toneProfile: 'analytical',
+            researchMode: 'full',
+            ignoreActiveEmail: false,
+            name: 'Meeting analysieren',
+            family: 'plan',
             turns: [
                 {
-                    title: 'REDAKTIONS-CHALLENGE & OPTIMIERUNG',
-                    role: 'Du bist ein erfahrener Chef-Kommunikator, Mediensprecher und kritischer Redaktions-Sparringpartner.',
-                    chunks: ['C-MEDIA-CHECK']
+                    title: 'Lagebild',
+                    role: 'Du bist ein strategischer Executive Coach.',
+                    chunks: ['I-MEET', 'R-FULL', 'S-FULL', 'T-TLDR']
+                },
+                {
+                    title: 'Briefing',
+                    role: 'Du bist ein strategischer Executive Coach.',
+                    chunks: ['O-MEETING']
                 }
-            ],
-            forks: ['O-QA', 'O-MEDIA']
+            ]
         },
 
-        // 19. SOCIAL MEDIA POST (LINKEDIN / INSTAGRAM) (2 TURNS)
+        // 8. THEMENANALYSE & PLANUNG (2 TURNS - 360° ISSUE TRIAGE, DECISION & THEMENBOARD)
+        {
+            id: 'recipe-themenplanung',
+            toneProfile: 'media',
+            researchMode: 'full',
+            ignoreActiveEmail: false,
+            name: 'Themenanalyse & Planung',
+            family: 'plan',
+            turns: [
+                {
+                    title: 'Lagebild & 360°-Check',
+                    role: 'Du bist ein Senior Issue Manager und Redaktionsleiter der Kommunikationsplanung.',
+                    chunks: ['I-INQUIRY', { chunkId: 'R-FULL', params: { scope: 'media' } }, 'C-PERSPECTIVE', 'T-TLDR']
+                },
+                {
+                    title: 'Entscheid, Themenplan & Massnahmen',
+                    role: 'Du bist ein Senior Issue Manager und Redaktionsleiter der Kommunikationsplanung.',
+                    chunks: [{ chunkId: 'S-DECISION', params: { mode: 'issue' } }, 'O-THEMENPLANUNG', 'O-ACTIONS']
+                }
+            ]
+        },
+
+        // 9. ARTIKEL SCHREIBEN (2 TURNS - RESEARCH & OUTLINE -> FULL DRAFT)
+        {
+            id: 'recipe-artikel',
+            toneProfile: 'dialog',
+            researchMode: 'full',
+            ignoreActiveEmail: false,
+            name: 'Artikel schreiben',
+            family: 'create',
+            turns: [
+                {
+                    title: 'Recherche, Thesen-Check & Outline',
+                    role: 'Du bist ein leitender Magazin-Redakteur, Dramaturg und Co-Autor.',
+                    chunks: ['I-INQUIRY', 'R-FULL', 'C-THESIS', 'O-ARTICLE-OUTLINE']
+                },
+                {
+                    title: 'Vollständiger Artikelentwurf',
+                    role: 'Du bist ein leitender Magazin-Redakteur und Co-Autor.',
+                    chunks: ['O-ARTICLE-DRAFT']
+                }
+            ]
+        },
+
+        // 10. UPDATE & WOCHEN-BRIEFING (2 TURNS)
+        {
+            id: 'recipe-update',
+            toneProfile: 'analytical',
+            researchMode: 'graph-only',
+            ignoreActiveEmail: true,
+            name: 'Update & Wochen-Briefing',
+            family: 'temporal',
+            variables: [
+                {
+                    key: 'THEMA',
+                    name: 'THEMA',
+                    label: 'Thema / Projekt (optional)',
+                    description: 'Leer lassen für gesamten Wochen-/Abwesenheits-Überblick oder Thema eingeben',
+                    placeholder: 'z.B. IT-Modernisierung, Medienanfrage (oder leer lassen)...',
+                    default: '',
+                    required: false
+                },
+                {
+                    key: 'ZEITRAUM',
+                    name: 'ZEITRAUM',
+                    label: 'Zeitraum / Scan-Fenster',
+                    description: 'Zu analysierendes Zeitfenster für den Rückblick',
+                    placeholder: 'z.B. Letzte Woche bis heute, Letzte 48 Stunden...',
+                    default: 'Letzte Woche bis heute',
+                    required: false
+                },
+                {
+                    key: 'PERSON',
+                    name: 'PERSON',
+                    label: 'Empfänger / Zielgruppe',
+                    description: 'Für wen ist das Briefing oder Update bestimmt?',
+                    placeholder: 'z.B. Geschäftsleitung, Leitung Kommunikation, Team...',
+                    default: 'Geschäftsleitung / Eigengebrauch',
+                    required: false
+                }
+            ],
+            turns: [
+                {
+                    title: 'Kontext & Recherche',
+                    role: 'Du bist mein Executive Chief of Staff und Intelligence Officer.',
+                    chunks: [
+                        { chunkId: 'I-TIME', params: { withTopic: true } },
+                        { chunkId: 'R-TIME', params: { withTopic: true } },
+                        'T-TLDR'
+                    ]
+                },
+                {
+                    title: 'Delta, Briefing & Inbox-Triage',
+                    role: 'Du bist mein Executive Chief of Staff und Intelligence Officer.',
+                    chunks: ['O-UPDATE']
+                }
+            ]
+        },
+
+        // 11. SOCIAL MEDIA POST (LINKEDIN / INSTAGRAM) (2 TURNS)
         {
             id: 'recipe-social-post',
+            toneProfile: 'dialog',
+            researchMode: 'full',
+            ignoreActiveEmail: false,
             name: 'Social Media Post',
             family: 'create',
             variables: [
@@ -829,48 +704,38 @@ Extrahiere alle relevanten Themen aus dem vorliegenden E-Mail-Verlauf, den Termi
                     name: 'KANAL_PERSON',
                     label: 'Kanal / Absender (optional)',
                     description: 'Leer lassen für automatische Erkennung aus dem Mailverlauf oder gezielt vorgeben',
-                    placeholder: 'z.B. Geschäftsleitung, Projektentwicklung, Bewirtschaftung, Social-Media-Kanal...',
-                    default: 'Gemäss E-Mail-Verlauf (Executive Persona / Fachbereichsleitung / Unternehmenskanal)',
+                    placeholder: 'Leer lassen für automatische Erkennung (z.B. Geschäftsleitung, Fachbereich, Unternehmenskanal)',
+                    default: '',
                     required: false
                 }
             ],
             turns: [
                 {
-                    title: 'LAGEBILD & ENTWURFS-CHALLENGE',
+                    title: 'Lagebild & Entwurfs-Challenge',
                     role: 'Du bist ein erfahrener Executive Social-Media-Stratege und Ghostwriter.',
                     chunks: [
-                        'I-MAIL',
+                        'I-INQUIRY',
                         { chunkId: 'R-FULL', params: { focus: 'bisherige und aktuelle mediale Berichterstattung, Hintergrundkontext, bisherige Positionierungen, Partnerrollen, Faktenstand und verfügbare Bild-/Video-Assets' } },
-                        'C-REQUEST',
+                        'S-FULL',
                         'T-TLDR'
                     ]
                 },
                 {
-                    title: 'POST-ENTWURF & VISUAL-BRIEFING',
+                    title: 'Post-Entwurf & Visual-Briefing',
                     role: 'Du bist ein erstklassiger Executive Ghostwriter und Social-Media-Redakteur.',
                     chunks: ['O-POST']
                 }
-            ],
-            forks: ['O-REPLY', 'O-QA', 'O-ARTICLE-DRAFT']
+            ]
         }
     ];
 
     /**
-     * Compiles a specific turn of a recipe into raw prompt text.
+     * Resolves effective variable values with fallbacks to recipe defaults or active context.
      */
-    function compileTurn(recipe, turnIndex, options) {
-        options = options || {};
-        const rawVars = options.variableValues || {};
-        const userSteeringNote = options.userSteeringNote || '';
-        const previousTurnTitle = options.previousTurnTitle || '';
-        const isExpress = !!options.isExpress;
-
-        const turn = recipe.turns[turnIndex];
-        if (!turn) return null;
-
-        // Build effective variable map with fallbacks to recipe defaults or active Outlook context
+    function resolveEffectiveVars(recipe, rawVars) {
+        rawVars = rawVars || {};
         const effectiveVars = {};
-        if (Array.isArray(recipe.variables)) {
+        if (recipe && Array.isArray(recipe.variables)) {
             for (const v of recipe.variables) {
                 const k = v.key || v.name;
                 if (k) {
@@ -886,6 +751,23 @@ Extrahiere alle relevanten Themen aus dem vorliegenden E-Mail-Verlauf, den Termi
                 effectiveVars[vKey] = 'Gemäss aktuellem E-Mail-Verlauf / Kontext';
             }
         }
+        return effectiveVars;
+    }
+
+    /**
+     * Compiles a specific turn of a recipe into raw prompt text.
+     */
+    function compileTurn(recipe, turnIndex, options) {
+        options = options || {};
+        const rawVars = options.variableValues || {};
+        const userSteeringNote = options.userSteeringNote || '';
+        const previousTurnTitle = options.previousTurnTitle || '';
+        const isExpress = !!options.isExpress;
+
+        const turn = recipe.turns[turnIndex];
+        if (!turn) return null;
+
+        const effectiveVars = resolveEffectiveVars(recipe, rawVars);
 
         const parts = [];
 
@@ -903,16 +785,27 @@ Extrahiere alle relevanten Themen aus dem vorliegenden E-Mail-Verlauf, den Termi
 
         // 2. Constraints & Handoffs
         if (turnIndex === 0) {
-            parts.push(G_RAHMEN);
+            let rahmen = recipe.toneProfile === 'analytical'
+                ? G_RAHMEN_ANALYTICAL
+                : (recipe.toneProfile === 'dialog' ? G_RAHMEN_DIALOG : G_RAHMEN_MEDIA);
+            if (recipe.ignoreActiveEmail === true) {
+                rahmen += '\n- Themen-Isolation: Ignoriere zufällig geöffnete, themenfremde E-Mails im Postfach; stütze dich strikt auf den vorgegebenen Suchbegriff bzw. das definierte Zeitfenster.';
+            }
+            parts.push(rahmen);
         } else if (!isExpress) {
-            // Multi-turn handoff contract
             const resolvedPrevTitle = previousTurnTitle || (recipe.turns[turnIndex - 1] && recipe.turns[turnIndex - 1].title) || 'LAGEBILD';
-            let handoff = `BASIS:\nVorangegangene Erkenntnisse und Festlegungen aus dem Schritt «${resolvedPrevTitle}» in diesem Chat.`;
+            let handoff = '';
+            if (recipe.ignoreActiveEmail === true || recipe.toneProfile === 'analytical') {
+                const targetPerson = effectiveVars.PERSON ? ` für «${effectiveVars.PERSON}»` : '';
+                handoff = `BASIS & VERDICHTUNG:\nStütze dich strikt auf die Erkenntnisse aus «${resolvedPrevTitle}» und liefere das kompakte, entscheidungsreife Ergebnis${targetPerson} ohne Wiederholung der Rohdaten.`;
+            } else {
+                handoff = `BASIS & ADRESSATEN-PASSUNG:\nStütze dich auf «${resolvedPrevTitle}» und schneide das Ergebnis passgenau auf die anfragende Person, ihre konkreten Fragen, unser Mandat, Vorabsprachen sowie An/CC-Kreis und Du/Sie-Ton des Original-Threads zu.`;
+            }
             if (userSteeringNote && userSteeringNote.trim()) {
                 handoff += `\n\nSTEUERUNG DURCH NUTZER:\n${userSteeringNote.trim()}`;
             }
             parts.push(handoff);
-            parts.push(G_OUTPUT_STYLE);
+            parts.push(getOutputStyle(recipe.toneProfile));
         } else if (userSteeringNote && userSteeringNote.trim()) {
             parts.push(`STEUERUNG DURCH NUTZER:\n${userSteeringNote.trim()}`);
         }
@@ -967,22 +860,58 @@ Extrahiere alle relevanten Themen aus dem vorliegenden E-Mail-Verlauf, den Termi
         }
 
         if (!isExpress && turnIndex < recipe.turns.length - 1) {
-            parts.push(`PHASEN-FOKUS:\nFühre in diesem Schritt ausschliesslich «${turn.title}» aus. Erstelle noch keinen finalen Antwort-, Text- oder Folienentwurf.`);
+            const hasOutline = Array.isArray(turn.chunks) && turn.chunks.some(c => (typeof c === 'string' ? c : c.chunkId) === 'O-ARTICLE-OUTLINE');
+            if (turn.phaseFocus) {
+                parts.push(`PHASEN-FOKUS:\n${turn.phaseFocus}`);
+            } else if (hasOutline) {
+                parts.push(
+                    'PHASEN-FOKUS & OUTPUT-BUDGET:\n' +
+                    'Führe tiefgründig aus, aber schreibe ultrakompakt (max. 450–550 Wörter, Stichpunkte, keine Wiederholungen). ' +
+                    'Liefere die gegliederte Outline inkl. Faktenstatus, aber noch keinen ausformulierten Artikel-Volltext.'
+                );
+            } else {
+                parts.push(
+                    `PHASEN-FOKUS & OUTPUT-BUDGET:\n` +
+                    `Führe die M365-/Web-Recherche vollständig aus, aber verdichte die AUSGABE strikt auf max. 350–450 Wörter in genau 4 kompakten Blöcken (Stichpunkte/Kurztabellen, null Essay-Prosa, keine Wiederholung desselben Fazits):\n` +
+                    `1. Lagebild, Vorgeschichte & Hauptquellen (inkl. früherer Abstimmungen)\n` +
+                    `2. Prämissen-Fallen, Risiken & Rollen/Vorbehalte\n` +
+                    `3. Offene Blocker + konkrete Ansprechperson (was direkt lösbar vs. zwingend abzuklären)\n` +
+                    `4. Empfohlene Linie (max. 2–3 Kurzoptionen + klarer Favorit)\n` +
+                    `Erstelle noch keinen finalen Antwort-, Text- oder Folienentwurf.`
+                );
+            }
         }
 
         return parts.join('\n\n');
     }
 
     /**
-     * Compiles the entire recipe into a single message (EXPRESS MODE).
+     * Compiles the entire recipe into a single message (EXPRESS / MOBILE ONE-SHOT MODE).
      */
     function compileExpress(recipe, variableValues) {
         variableValues = variableValues || {};
         const isMultiStep = Array.isArray(recipe.turns) && recipe.turns.length > 1;
-        const execInstruction = isMultiStep
-            ? 'Führe diesen mehrstufigen Workflow komplett in einer einzigen Antwort aus (80/20-Fokus): Behandle die Vorstufen (Analyse & Strategie) als ultra-kompaktes Prüf-Gate (max. 5–8 Stichpunkte insgesamt; direkter Entscheid für die beste Option statt langer Variantenvergleiche; keine doppelten Folien-/Textdurchläufe vorab). Wiederhole Herleitungen aus den Vorstufen im letzten Schritt nicht erneut (Redundanz-Sperre), sondern lege 80 % des Gewichts auf das direkt versandfertige Endresultat.'
-            : 'Führe diesen Auftrag direkt und präzise aus.';
-        const header = `${recipe.name.toUpperCase()} (EXPRESS-MODUS)\n${execInstruction}`;
+        const mode = recipe.researchMode || 'full';
+
+        let execInstruction = '';
+        if (mode === 'graph-only') {
+            execInstruction = 'ONE-SHOT-AUSFÜHRUNG (GRAPH-ONLY): 1. Vollständigen M365-Graph-Scan durchführen (strikt reale Graph-Daten). 2. Kompaktes Cockpit (max. 4–5 ultrakompakte Stichpunkte (< 120 Wörter) inkl. offener Punkte & Ansprechperson). 3. Direkt das entscheidungsreife Briefing/Triage liefern (80 % Gewicht).';
+        } else if (mode === 'context-only') {
+            execInstruction = 'ONE-SHOT-AUSFÜHRUNG (KONTEXT-EXTRAKTION): Fakten und Themen direkt aus dem vorliegenden Verlauf/Notizen extrahieren — ohne breite M365- oder externe Suchen.';
+        } else if (isMultiStep) {
+            const commsCue = recipe.toneProfile !== 'analytical'
+                ? ' (3-Brillen-Check, Positives Nutzen-Narrativ, An/CC- & Du/Sie-Passung, Publikations-Filter anwenden)'
+                : '';
+            execInstruction = `ONE-SHOT-AUSFÜHRUNG: 1. Tiefenrecherche ausführen. 2. Cockpit (max. 4–5 ultrakompakte Stichpunkte (< 120 Wörter): Lagebild, Quellen, Entscheid, offene Fragen + Ansprechperson). 3. Endresultat (80 % Gewicht) direkt liefern${commsCue}.`;
+        } else {
+            execInstruction = 'ONE-SHOT-AUSFÜHRUNG: Alle Tasks vollständig, faktenbasiert und ohne Wiederholungen direkt ausführen.';
+        }
+
+        const headerParts = [`${recipe.name.toUpperCase()} (EXPRESS-MODUS)\n${execInstruction}`];
+        if (recipe.toneProfile === 'media') {
+            headerParts.push(STIL_ANKER_MEDIA);
+        }
+        const header = headerParts.join('\n\n');
         const turnTexts = recipe.turns.map((_, i) => compileTurn(recipe, i, { variableValues, isExpress: true }));
         const joined = [header, ...turnTexts].join('\n\n---\n\n');
         let expressTaskCounter = 0;
@@ -992,40 +921,21 @@ Extrahiere alle relevanten Themen aus dem vorliegenden E-Mail-Verlauf, den Termi
         });
     }
 
-    /**
-     * Compiles an alternative branch / fork output prompt.
-     */
-    function compileFork(recipe, outputChunkId, options) {
-        options = options || {};
-        const variableValues = options.variableValues || {};
-        const userSteeringNote = options.userSteeringNote || '';
-        const chunkDef = CHUNKS[outputChunkId];
-        if (!chunkDef) return null;
+    const CATEGORY_MAP = {
+        respond: { slug: 'respond', label: 'PR & Medien' },
+        review: { slug: 'review', label: 'Review & Audit' },
+        plan: { slug: 'plan', label: 'Planung & Strategie' },
+        temporal: { slug: 'plan', label: 'Planung & Strategie' },
+        create: { slug: 'plan', label: 'Planung & Strategie' },
+        single: { slug: 'plan', label: 'Planung & Strategie' }
+    };
 
-        const parts = [];
-        parts.push(`FORK-OUTPUT: ${chunkDef.title.toUpperCase()}`);
+    function resolveCategorySlug(family) {
+        return CATEGORY_MAP[family]?.slug || 'custom';
+    }
 
-        const recipeName = recipe ? recipe.name : 'PromptDock';
-        let handoff = `BASIS:\nVorangegangene Recherche, Analyse und Strategiefestlegungen im aktuellen Chatverlauf (Workflow «${recipeName}»).`;
-        if (userSteeringNote && userSteeringNote.trim()) {
-            handoff += `\n\nSTEUERUNG DURCH NUTZER:\n${userSteeringNote.trim()}`;
-        }
-        parts.push(handoff);
-        parts.push(G_OUTPUT_STYLE);
-
-        let chunkText = typeof chunkDef.compile === 'function' ? chunkDef.compile(options.params || {}) : (chunkDef.text || '');
-        for (const [vKey, vVal] of Object.entries(variableValues)) {
-            chunkText = chunkText.replaceAll(`{${vKey}}`, vVal || `[${vKey}]`);
-        }
-
-        let taskCounter = 0;
-        const normalizedChunkText = chunkText.replace(/^TASK(?:\s+\d+)?:/gm, () => {
-            taskCounter += 1;
-            return `TASK ${taskCounter}:`;
-        });
-        parts.push(normalizedChunkText);
-
-        return parts.join('\n\n');
+    function resolveCategoryLabel(family) {
+        return CATEGORY_MAP[family]?.label || 'Eigene';
     }
 
     return {
@@ -1033,8 +943,13 @@ Extrahiere alle relevanten Themen aus dem vorliegenden E-Mail-Verlauf, den Termi
         RECIPES,
         G_RAHMEN,
         G_OUTPUT_STYLE,
+        STIL_ANKER_MEDIA,
+        STIL_ANKER_EMAIL,
+        STIL_ANKER_ARTIKEL,
+        STIL_ANKER_POST,
+        resolveCategorySlug,
+        resolveCategoryLabel,
         compileTurn,
-        compileExpress,
-        compileFork
+        compileExpress
     };
 }));

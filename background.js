@@ -1,4 +1,5 @@
-import { ext, StorageAdapter, PROMPT_KEY_PREFIX, ORDER_KEY } from './shared/browser-compat.js';
+import { ext } from './shared/browser-compat.js';
+import { PromptStorage, RECIPE_KEY_PREFIX } from './storage.js';
 
 /**
  * Global Keyboard Shortcut Listener
@@ -14,31 +15,23 @@ ext.commands.onCommand.addListener(async (command) => {
         
         if (isNaN(index)) return;
         
-        // --- 1. Fetch Prompts from Chunked Sync Storage ---
-        const allSync = await StorageAdapter.get(null);
-        let prompts = [];
+        // --- 1. Fetch Unified Ordered Prompts via PromptStorage ---
+        const prompts = await PromptStorage.load();
 
-        if (allSync[ORDER_KEY]) {
-            // New chunked format (each prompt stored under 'p_<id>')
-            prompts = allSync[ORDER_KEY]
-                .map(id => allSync[PROMPT_KEY_PREFIX + id])
-                .filter(Boolean);
-        } else if (allSync.prompts && allSync.prompts.length > 0) {
-            // Legacy sync format (single array under 'prompts')
-            prompts = allSync.prompts;
-        } else {
-            // Legacy local format
-            const localData = await ext.storage.local.get('prompts');
-            prompts = (localData.prompts && localData.prompts.length > 0) ? localData.prompts : [];
-        }
-        
-        if (index >= prompts.length) {
+        if (!Array.isArray(prompts) || index >= prompts.length) {
             console.warn(`[PromptDock] No prompt configured at index ${index}`);
             return;
         }
-        
+
         const prompt = prompts[index];
         const autoSend = !!prompt.autoSend;
+        const isCustomRecipe = Boolean(
+            prompt.isCustomRecipe ||
+            (typeof prompt.id === 'string' && prompt.id.startsWith(RECIPE_KEY_PREFIX))
+        );
+        const fallbackText = (isCustomRecipe && Array.isArray(prompt.turns) && prompt.turns[0]?.content)
+            ? prompt.turns[0].content
+            : (prompt.content || '');
         
         // --- 2. Resolve Active Tab & Validate Domain ---
         const tabs = await ext.tabs.query({ active: true, currentWindow: true });
@@ -81,13 +74,26 @@ ext.commands.onCommand.addListener(async (command) => {
                 const results = await ext.scripting.executeScript({
                     target: { tabId: tab.id, allFrames: true },
                     func: (promptData) => {
-                        const targetId = promptData.recipeId || promptData.name;
-                        if (targetId && window.startPromptDockRecipe) {
-                            return window.startPromptDockRecipe(targetId, { mode: 'guided' });
+                        if (promptData.isCustomRecipe && promptData.customRecipe && window.startPromptDockRecipe) {
+                            return window.startPromptDockRecipe(promptData.customRecipe, {
+                                mode: 'guided',
+                                customRecipe: promptData.customRecipe
+                            });
                         }
-                        return window.injectCopilotPrompt && window.injectCopilotPrompt(promptData.content, promptData.autoSend);
+                        if (promptData.recipeId && window.startPromptDockRecipe) {
+                            const started = window.startPromptDockRecipe(promptData.recipeId, { mode: 'guided' });
+                            if (started) return true;
+                        }
+                        return Boolean(window.injectCopilotPrompt && window.injectCopilotPrompt(promptData.content, promptData.autoSend));
                     },
-                    args: [{ recipeId: prompt.recipeId, name: prompt.name, content: prompt.content, autoSend }]
+                    args: [{
+                        isCustomRecipe,
+                        customRecipe: isCustomRecipe ? prompt : null,
+                        recipeId: prompt.recipeId || null,
+                        name: prompt.name,
+                        content: prompt.content || '',
+                        autoSend
+                    }]
                 });
                 
                 const success = results && results.some(r => r.result === true);
@@ -140,7 +146,7 @@ ext.commands.onCommand.addListener(async (command) => {
                                 setTimeout(() => toast.remove(), 300);
                             }, 3000);
                         },
-                        args: [prompt.content]
+                        args: [fallbackText]
                     });
                 }
             } catch (e) {

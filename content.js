@@ -1,13 +1,13 @@
 /**
  * PromptDock — Content Script
  * 
- * Injected into supported AI platforms (Microsoft Copilot, Google Gemini).
+ * Injected into supported AI platforms (Microsoft Copilot, Google Gemini, ChatGPT, Claude).
  * Responsibilities:
  * 1. Platform Detection: Matches dynamic DOM signatures and URL patterns.
  * 2. Prompt Injection: Injects prompts directly into contenteditable or textarea inputs,
  *    triggering native framework input events.
  * 3. Shadow DOM Isolation: Renders all extension UI elements (FAB, modals, diff views)
- *    inside a closed ShadowRoot to prevent host page CSS collisions.
+ *    inside an open ShadowRoot to prevent host page CSS collisions.
  * 4. Inline Commenting & Quick Actions: Detects text selections and displays floating
  *    actions for one-click rewrites (e.g. "sachlicher", "einkürzen") and custom instructions.
  * 5. Visual Diff Modal: Renders side-by-side / inline diffs of AI-modified text.
@@ -98,7 +98,7 @@ for (const key in PLATFORM_CONFIGS) {
     }
 }
 
-window.injectCopilotPrompt = function(promptText, autoSend) {
+window.injectCopilotPrompt = function(promptText, autoSend, options) {
     if (!PLATFORM) {
         for (const key in PLATFORM_CONFIGS) {
             if (PLATFORM_CONFIGS[key].isMatch()) {
@@ -144,14 +144,25 @@ window.injectCopilotPrompt = function(promptText, autoSend) {
     
     console.log(`[PromptDock] Found input field for ${PLATFORM.name}!`);
     
-    // --- Step 2: Inject Prompt ---
+    // --- Step 2: Inject Prompt (preserving user-attached `/` context chips & pre-pasted drafts on Turn 1) ---
+    const preserveContext = options?.preserveExistingContext !== false;
+    const isPriorPromptDockText = (txt) => /RAHMENBEDINGUNGEN & STIL:|QUALITÄTS- & STILVORGABE:|\(EXPRESS-MODUS\)/.test(txt || '');
+
     inputField.focus();
     if (inputField.isContentEditable) {
-        // 1. Clear existing content completely first
+        const existingText = (inputField.innerText || inputField.textContent || '').trim();
+        const hasEntityChips = !!inputField.querySelector('[contenteditable="false"], [data-lexical-decorator], .fai-Mention, [data-mention-id], [data-entity-id]');
+        const shouldAppendToExisting = preserveContext && (hasEntityChips || (existingText.length > 0 && !isPriorPromptDockText(existingText)));
+        const payloadToInsert = shouldAppendToExisting ? `\n\n${promptText}` : promptText;
+
         try {
             const selection = window.getSelection();
             selection.selectAllChildren(inputField);
-            document.execCommand('delete', false, null);
+            if (shouldAppendToExisting) {
+                selection.collapseToEnd();
+            } else {
+                document.execCommand('delete', false, null);
+            }
         } catch (e) {}
 
         let inserted = false;
@@ -159,7 +170,7 @@ window.injectCopilotPrompt = function(promptText, autoSend) {
         // Method A: Synthetic Paste Event (preferred for rich-text editors like ProseMirror / Lexical)
         try {
             const dt = new DataTransfer();
-            dt.setData('text/plain', promptText);
+            dt.setData('text/plain', payloadToInsert);
             const pasteEvt = new ClipboardEvent('paste', {
                 bubbles: true,
                 cancelable: true,
@@ -167,10 +178,8 @@ window.injectCopilotPrompt = function(promptText, autoSend) {
             });
             inputField.dispatchEvent(pasteEvt);
 
-            // Crucial: Check if the editor actually inserted the text!
-            // When ProseMirror/Lexical handles paste, it calls preventDefault() and inserts content synchronously.
             const contentNow = (inputField.innerText || inputField.textContent || '').trim();
-            if (contentNow.length > 0 && (contentNow.includes(promptText.slice(0, 30)) || contentNow.length >= Math.min(promptText.length, 40))) {
+            if (contentNow.includes(promptText.slice(0, 30)) || (!shouldAppendToExisting && contentNow.length >= Math.min(promptText.length, 40))) {
                 inserted = true;
             }
         } catch (e) {
@@ -182,8 +191,11 @@ window.injectCopilotPrompt = function(promptText, autoSend) {
             try {
                 const selection = window.getSelection();
                 selection.selectAllChildren(inputField);
+                if (shouldAppendToExisting) {
+                    selection.collapseToEnd();
+                }
 
-                const html = promptText
+                const html = payloadToInsert
                     .split('\n')
                     .map(line => {
                         const escaped = line.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -193,7 +205,7 @@ window.injectCopilotPrompt = function(promptText, autoSend) {
 
                 inserted = document.execCommand && document.execCommand('insertHTML', false, html);
                 const contentNow = (inputField.innerText || inputField.textContent || '').trim();
-                if (contentNow.length > 0) {
+                if (contentNow.includes(promptText.slice(0, 25))) {
                     inserted = true;
                 }
             } catch (e) {
@@ -201,11 +213,13 @@ window.injectCopilotPrompt = function(promptText, autoSend) {
             }
         }
 
-        // Method C: Direct DOM Replacement Fallback
+        // Method C: Direct DOM Replacement / Append Fallback
         if (!inserted) {
             try {
-                inputField.replaceChildren();
-                const lines = promptText.split('\n');
+                if (!shouldAppendToExisting) {
+                    inputField.replaceChildren();
+                }
+                const lines = payloadToInsert.split('\n');
                 lines.forEach((line) => {
                     const div = document.createElement('div');
                     if (line) {
@@ -220,16 +234,20 @@ window.injectCopilotPrompt = function(promptText, autoSend) {
         }
 
         // Dispatch input and change events so frameworks (React, Angular, Lit) detect value update
-        inputField.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: promptText }));
+        inputField.dispatchEvent(new InputEvent('input', { bubbles: true, inputType: 'insertText', data: payloadToInsert }));
         inputField.dispatchEvent(new Event('change', { bubbles: true }));
     } else {
         // Textarea / input element (React synthetic event bypass)
+        const existingVal = (inputField.value || '').trim();
+        const shouldAppend = preserveContext && existingVal.length > 0 && !isPriorPromptDockText(existingVal);
+        const finalVal = shouldAppend ? `${existingVal}\n\n---\n\n${promptText}` : promptText;
+
         const nativeSetter = Object.getOwnPropertyDescriptor(window.HTMLTextAreaElement.prototype, 'value')?.set ||
                              Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value')?.set;
         if (nativeSetter) {
-            nativeSetter.call(inputField, promptText);
+            nativeSetter.call(inputField, finalVal);
         } else {
-            inputField.value = promptText;
+            inputField.value = finalVal;
         }
         inputField.dispatchEvent(new Event('input', { bubbles: true }));
         inputField.dispatchEvent(new Event('change', { bubbles: true }));
@@ -849,6 +867,7 @@ function initInlineComments() {
         if (currentCluster.length > 0) clusters.push(currentCluster);
         
         let finalContexts = [];
+        let pureContexts = [];
         
         clusters.forEach(cluster => {
             let pureChunk = cluster[0].prefixContext + cluster[0].exact + cluster[0].suffixContext;
@@ -868,6 +887,8 @@ function initInlineComments() {
                 }
             }
             
+            pureContexts.push(pureChunk.replace(/\n{3,}/g, '\n\n'));
+
             let annotatedChunk = pureChunk;
             // Insert backwards to not disturb earlier string indices
             for (let i = cluster.length - 1; i >= 0; i--) {
@@ -886,6 +907,8 @@ function initInlineComments() {
             finalContexts.push(annotatedChunk);
         });
 
+        const originalClean = pureContexts.join('\n\n---\n\n');
+
         const finalPrompt = `Überarbeite den folgenden Text basierend auf meinen Kommentaren in den doppelten Klammern (( > ... )).
 Gib nur den überarbeiteten Text zurück, keine Erklärungen. 
 Die Kommentare (( > ... )) müssen im Zieltext entfernt werden.
@@ -895,7 +918,9 @@ Textausschnitte:
 ${finalContexts.join('\n\n---\n\n')}`;
 
         if (window.injectCopilotPrompt) {
-            window.injectCopilotPrompt(finalPrompt, false);
+            window.injectCopilotPrompt(finalPrompt, false, { preserveExistingContext: false });
+            window._uapComments = [];
+            updateHighlights();
             
             const chatContainer = document.querySelector(PLATFORM ? PLATFORM.selectors.chatContainer : '.fai-ChatMessages__list') || document.body;
             let currentMessageCount = chatContainer.querySelectorAll(PLATFORM ? PLATFORM.selectors.messageSelector : '.fai-Message, .fai-ChatMessage').length;
@@ -916,6 +941,14 @@ ${finalContexts.join('\n\n---\n\n')}`;
                 let newMessages = chatContainer.querySelectorAll(PLATFORM ? PLATFORM.selectors.messageSelector : '.fai-Message, .fai-ChatMessage');
                 if (newMessages.length > currentMessageCount) {
                     let latestMessage = newMessages[newMessages.length - 1];
+                    const isUserPrompt =
+                        latestMessage.matches?.('user-query, [data-message-author-role="user"], [data-message-role="user"], .font-user-message, div[data-testid="user-message"]') ||
+                        !!latestMessage.closest?.('user-query, [data-message-author-role="user"], [data-message-role="user"], .font-user-message, div[data-testid="user-message"]') ||
+                        (latestMessage.innerText || '').trimStart().startsWith('Überarbeite den folgenden Text basierend auf meinen Kommentaren');
+                    if (isUserPrompt) {
+                        currentMessageCount = newMessages.length;
+                        return;
+                    }
                     let buttonInjected = false;
                     let lastTextHash = '';
                     
@@ -930,7 +963,10 @@ ${finalContexts.join('\n\n---\n\n')}`;
                         btn.className = 'copilot-show-diff-btn';
                         btn.innerText = 'View Diff';
                         btn.addEventListener('click', () => {
-                            const newText = latestMessage.innerText.replace('View Diff', '').trim();
+                            const clone = latestMessage.cloneNode(true);
+                            clone.querySelectorAll('.copilot-show-diff-btn').forEach(el => el.remove());
+                            const rawText = (clone.innerText || clone.textContent || '').trim();
+                            const newText = rawText || (latestMessage.innerText || '').replace('View Diff', '').trim();
                             renderWordDiff(originalClean, newText, diffContent);
                             diffModal.style.display = 'flex';
                         });
@@ -1072,6 +1108,7 @@ const RecipeState = {
     status: 'idle', // 'idle' | 'running_turn' | 'checkpoint' | 'completed'
     isMinimized: false,
     isAutoMinimized: false,
+    isDragging: false,
     customPos: null, // { left: number, top: number } when dragged
     streamCheckInterval: null,
     autoCloseTimer: null,
@@ -1121,6 +1158,7 @@ function cancelWorkflow(triggerEl) {
     RecipeState.activeRecipe = null;
     RecipeState.isMinimized = false;
     RecipeState.isAutoMinimized = false;
+    RecipeState.isDragging = false;
 
     // Immediately hide and disable interactions
     const shadowRoot = getOrCreateShadowRoot();
@@ -1192,7 +1230,13 @@ function observeTurnCompletion(onComplete) {
             'button[title*="generierung anhalten" i]',
             'button[title*="generierung stoppen" i]',
             'button[title*="antwort stoppen" i]',
-            'button[title*="antwort anhalten" i]'
+            'button[title*="antwort anhalten" i]',
+            'button[aria-label*="stopp" i]',
+            'button[aria-label*="anhalten" i]',
+            'button[aria-label*="abbrechen" i]',
+            'button[title*="stopp" i]',
+            'button[title*="anhalten" i]',
+            'button[data-testid*="stop" i]'
         ];
         const els = document.querySelectorAll(stopSelectors.join(', '));
         for (const el of els) {
@@ -1229,6 +1273,14 @@ function observeTurnCompletion(onComplete) {
         return false;
     }
 
+    // Helper: Ignore transient Copilot status/thinking strings
+    function isTransientThinkingText(txt) {
+        if (!txt) return true;
+        const clean = txt.trim();
+        if (clean.length === 0) return true;
+        return clean.length < 70 && /^(in ordnung bringen|einen moment|ich suche|suche nach|analysiere|arbeite daran|wird verarbeitet|thinking|searching|working on it)[.…\s]*$/i.test(clean);
+    }
+
     // Helper: Get text from the latest assistant message
     function getLatestAssistantText() {
         const msgSelectors = PLATFORM ? PLATFORM.selectors.messageContainers : '.fai-Message, .ac-container, .fai-ChatMessage, [role="listitem"]';
@@ -1258,10 +1310,12 @@ function observeTurnCompletion(onComplete) {
 
         const aria = (btn.getAttribute('aria-label') || '').toLowerCase();
         const title = (btn.getAttribute('title') || '').toLowerCase();
-        const isStopBtn = btn.matches('.fai-StopButton, [data-testid="stop-button"], .stop-button') ||
+        const isStopBtn = btn.matches('.fai-StopButton, [data-testid="stop-button"], .stop-button, button[data-testid*="stop" i]') ||
             aria.includes('generierung anhalten') || aria.includes('generierung stoppen') || aria.includes('generierung beenden') ||
             aria.includes('stop generating') || aria.includes('stop response') || aria.includes('stop streaming') ||
-            title.includes('generierung anhalten') || title.includes('generierung stoppen');
+            aria.includes('stopp') || aria.includes('anhalten') || aria.includes('abbrechen') ||
+            title.includes('generierung anhalten') || title.includes('generierung stoppen') ||
+            title.includes('stopp') || title.includes('anhalten');
 
         if (isStopBtn) {
             console.log('[PromptDock] Detected manual chat stop by user.');
@@ -1307,12 +1361,14 @@ function observeTurnCompletion(onComplete) {
         }
 
         // Secondary detection: text stabilization
-        if (currentText && currentText === lastObservedText) {
+        if (isTransientThinkingText(currentText)) {
+            stableTextCount = 0;
+        } else if (currentText && currentText === lastObservedText) {
             stableTextCount++;
-            // If text has been stable for 4 cycles (~1.2s) without stop button active,
-            // OR stable for 6 cycles (~1.8s) regardless
-            if ((stableTextCount >= 4 && !stopActive && (streamSawStart || (Date.now() - turnStartTime > 2500))) ||
-                (stableTextCount >= 6 && (streamSawStart || (Date.now() - turnStartTime > 3500)))) {
+            // If text has been stable for 9 cycles (~2.7s) without stop button active,
+            // OR stable for 12 cycles (~3.6s) regardless
+            if ((stableTextCount >= 9 && !stopActive && (streamSawStart || (Date.now() - turnStartTime > 3500))) ||
+                (stableTextCount >= 12 && (streamSawStart || (Date.now() - turnStartTime > 4500)))) {
                 cleanup();
                 setTimeout(onComplete, 300);
                 return;
@@ -1320,7 +1376,7 @@ function observeTurnCompletion(onComplete) {
         } else {
             stableTextCount = 0;
             lastObservedText = currentText;
-            if (currentText.length > 20) {
+            if (currentText.length > 80) {
                 streamSawStart = true;
             }
         }
@@ -1329,13 +1385,13 @@ function observeTurnCompletion(onComplete) {
     // Check every 300ms
     RecipeState.streamCheckInterval = setInterval(checkGenerationState, 300);
 
-    // Timeout safety fallback 1: if no streaming started within 5s
+    // Timeout safety fallback 1: if no streaming started within 15s
     setTimeout(() => {
         if (!streamSawStart && RecipeState.status === 'running_turn') {
             cleanup();
             onComplete();
         }
-    }, 5000);
+    }, 15000);
 
     // Timeout safety fallback 2: absolute max timeout 30s
     setTimeout(() => {
@@ -1403,7 +1459,7 @@ function executeNextTurn(userSteeringNote) {
         });
     }
 
-    const injected = window.injectCopilotPrompt(turnPrompt, true);
+    const injected = window.injectCopilotPrompt(turnPrompt, true, { preserveExistingContext: false });
     if (!injected) {
         console.warn('[PromptDock] Turn injection failed in this frame.');
         return;
@@ -1416,77 +1472,42 @@ function executeNextTurn(userSteeringNote) {
     observeTurnCompletion(() => handleTurnCompletion());
 }
 
-function executeFork(outputChunkId, userSteeringNote) {
-    if (!RecipeState.activeRecipe) return;
-    const catalog = window.PromptDockCatalog;
-    if (!catalog) return;
-
-    let fullPrompt = '';
-    if (typeof catalog.compileFork === 'function') {
-        fullPrompt = catalog.compileFork(RecipeState.activeRecipe, outputChunkId, {
-            userSteeringNote: userSteeringNote || '',
-            variableValues: RecipeState.variableValues || {}
-        });
-    } else {
-        const chunkDef = catalog.CHUNKS[outputChunkId];
-        if (!chunkDef) return;
-
-        const chunkText = typeof chunkDef.compile === 'function' ? chunkDef.compile({}) : chunkDef.text;
-        const promptParts = [
-            `FORK-OUTPUT: ${chunkDef.title.toUpperCase()}`,
-            `BASIS:\nVorangegangene Recherche und Analyse in diesem Chat.`
-        ];
-        if (userSteeringNote && userSteeringNote.trim()) {
-            promptParts.push(`STEUERUNG DURCH NUTZER:\n${userSteeringNote.trim()}`);
-        }
-        promptParts.push(chunkText);
-        fullPrompt = promptParts.join('\n\n');
-    }
-
-    if (!fullPrompt) return;
-    const injected = window.injectCopilotPrompt(fullPrompt, true);
-    if (!injected) return;
-
-    RecipeState.status = 'running_turn';
-    RecipeState.isAutoMinimized = true;
-    RecipeState.isMinimized = true;
-    renderRailUI();
-    observeTurnCompletion(() => {
-        RecipeState.status = 'completed';
-        if (RecipeState.isAutoMinimized) {
-            RecipeState.isMinimized = false;
-            RecipeState.isAutoMinimized = false;
-        }
-        renderRailUI();
-    });
-}
-
 let isRailDraggingInitialized = false;
 
 function findHostComposerContainer() {
-    const selectors = [
-        // Microsoft Copilot / M365 Chat
-        '[data-testid="composer-container"]',
-        '#m365-chat-input-shared-wrapper',
-        '.fai-ChatInput__inputWrapper',
+    const inputSelectors = [
+        '#m365-chat-input-shared-wrapper [contenteditable="true"]',
+        '#m365-chat-input-shared-wrapper textarea',
+        '.fai-ExpandableChatInput__inputWrapper [contenteditable="true"]',
+        '.fai-ChatInput__inputWrapper [contenteditable="true"]',
         '.fai-EditorInput__input',
-        '.cib-serp-main',
-        // Google Gemini
-        'rich-textarea',
-        '.input-area-container',
+        '[contenteditable="true"][aria-label*="Copilot" i]',
+        'textarea[aria-label*="Copilot" i]',
         'div.ql-editor[role="textbox"]',
-        // ChatGPT
         '#prompt-textarea',
-        'form[class*="stretch"]',
-        // Claude
         'div.ProseMirror[contenteditable="true"]',
         'fieldset div[contenteditable="true"]',
+        'textarea',
         '[contenteditable="true"]'
     ];
-    for (const sel of selectors) {
-        const el = document.querySelector(sel);
-        if (el) {
-            return el.closest('form') || el.closest('[data-testid="composer-container"]') || el.parentElement || el;
+    for (const sel of inputSelectors) {
+        const candidates = document.querySelectorAll(sel);
+        for (const el of candidates) {
+            const elRect = el.getBoundingClientRect();
+            if (elRect.width < 120 || elRect.height <= 0 || elRect.top < 140) continue;
+
+            let bestWrapper = el;
+            let curr = el.parentElement;
+            for (let depth = 0; depth < 4 && curr && curr !== document.body; depth++) {
+                const r = curr.getBoundingClientRect();
+                if (r.width >= elRect.width && r.height > 0 && r.height <= 240 && r.top >= 140) {
+                    bestWrapper = curr;
+                    curr = curr.parentElement;
+                } else {
+                    break;
+                }
+            }
+            return bestWrapper;
         }
     }
     return null;
@@ -1495,13 +1516,27 @@ function findHostComposerContainer() {
 let dockResizeObserver = null;
 let currentObservedComposer = null;
 
+function clampRailToViewport(railContainer) {
+    if (!railContainer || !RecipeState.customPos) return;
+    const rect = railContainer.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    const maxLeft = Math.max(8, window.innerWidth - rect.width - 8);
+    const maxTop = Math.max(8, window.innerHeight - rect.height - 8);
+    const left = Math.max(8, Math.min(maxLeft, RecipeState.customPos.left));
+    const top = Math.max(8, Math.min(maxTop, RecipeState.customPos.top));
+    railContainer.style.left = `${left}px`;
+    railContainer.style.top = `${top}px`;
+    RecipeState.customPos = { left, top };
+}
+
 function updateHudDockPosition(railHostElement, isUserDragged) {
-    if (!railHostElement || isUserDragged) return;
+    if (!railHostElement || isUserDragged || RecipeState.isDragging) return;
 
     const viewportWidth = window.innerWidth;
     const viewportHeight = window.innerHeight;
     railHostElement.style.maxWidth = 'calc(100vw - 16px)';
     railHostElement.style.boxSizing = 'border-box';
+    railHostElement.style.zIndex = '2147483646';
 
     const composer = findHostComposerContainer();
     if (!composer) {
@@ -1516,6 +1551,16 @@ function updateHudDockPosition(railHostElement, isUserDragged) {
     }
 
     const rect = composer.getBoundingClientRect();
+    if (rect.height <= 0 || rect.height > 260 || rect.top < 120) {
+        railHostElement.style.position = 'fixed';
+        railHostElement.style.bottom = '96px';
+        railHostElement.style.left = '50%';
+        railHostElement.style.top = 'auto';
+        railHostElement.style.width = RecipeState.isMinimized ? 'auto' : `min(680px, calc(100vw - 16px))`;
+        railHostElement.style.transform = 'translateX(-50%)';
+        railHostElement.style.alignItems = 'center';
+        return;
+    }
     const maxWidth = Math.max(280, Math.min(rect.width, 680, viewportWidth - 16));
     const halfWidth = maxWidth / 2;
 
@@ -1551,7 +1596,12 @@ function updateHudDockPosition(railHostElement, isUserDragged) {
             window.addEventListener('resize', () => {
                 const shadow = getOrCreateShadowRoot();
                 const rail = shadow ? shadow.querySelector('#promptdock-rail-container') : null;
-                if (rail) updateHudDockPosition(rail, !!RecipeState.customPos);
+                if (!rail) return;
+                if (RecipeState.customPos) {
+                    clampRailToViewport(rail);
+                } else {
+                    updateHudDockPosition(rail, false);
+                }
             });
             window.addEventListener('scroll', () => {
                 const shadow = getOrCreateShadowRoot();
@@ -1571,44 +1621,56 @@ function setupRailDragging(railContainer) {
     if (isRailDraggingInitialized) return;
     isRailDraggingInitialized = true;
 
-    let isDragging = false;
+    let activePointerId = null;
     let startMouseX = 0;
     let startMouseY = 0;
     let startLeft = 0;
     let startTop = 0;
 
-    railContainer.addEventListener('mousedown', (e) => {
-        // Prevent drag when clicking on interactive controls
-        if (e.target.closest('button') || e.target.closest('input') || e.target.closest('select') || e.target.closest('textarea')) {
+    railContainer.addEventListener('pointerdown', (e) => {
+        if (e.button !== 0) return;
+
+        // Ignore clicks on interactive controls
+        if (e.target.closest('button, input, select, textarea, a, .pd-mod-tag, .pd-steering-composer')) {
             return;
         }
 
         const isHeader = !!e.target.closest('.pd-hud-header');
         const isMin = !!e.target.closest('.pd-hud-dock.pd-minimized') || !!e.target.closest('.pd-pill-minimized');
-        if (!isHeader && !isMin) {
+        const isDockWhitespace = !!e.target.closest('.pd-hud-dock');
+        if (!isHeader && !isMin && !isDockWhitespace) {
             return;
         }
 
-        isDragging = true;
-        railContainer.classList.add('pd-dragging');
+        e.preventDefault();
+        e.stopPropagation();
 
         const rect = railContainer.getBoundingClientRect();
         startLeft = rect.left;
         startTop = rect.top;
         startMouseX = e.clientX;
         startMouseY = e.clientY;
+        activePointerId = e.pointerId;
+
+        RecipeState.isDragging = true;
+        RecipeState.customPos = { left: startLeft, top: startTop };
 
         // Switch to explicit fixed pixel positioning
         railContainer.style.left = `${startLeft}px`;
         railContainer.style.top = `${startTop}px`;
         railContainer.style.bottom = 'auto';
         railContainer.style.transform = 'none';
+        railContainer.style.zIndex = '2147483646';
+        railContainer.classList.add('pd-dragging');
 
-        e.preventDefault();
+        try {
+            railContainer.setPointerCapture?.(e.pointerId);
+        } catch (err) {}
     });
 
-    window.addEventListener('mousemove', (e) => {
-        if (!isDragging) return;
+    const handlePointerMove = (e) => {
+        if (!RecipeState.isDragging) return;
+        if (activePointerId !== null && e.pointerId !== undefined && e.pointerId !== activePointerId) return;
 
         const dx = e.clientX - startMouseX;
         const dy = e.clientY - startMouseY;
@@ -1626,14 +1688,30 @@ function setupRailDragging(railContainer) {
         railContainer.style.left = `${newLeft}px`;
         railContainer.style.top = `${newTop}px`;
         RecipeState.customPos = { left: newLeft, top: newTop };
-    });
+    };
 
-    window.addEventListener('mouseup', () => {
-        if (isDragging) {
-            isDragging = false;
-            railContainer.classList.remove('pd-dragging');
+    const endDrag = (e) => {
+        if (!RecipeState.isDragging) return;
+        if (activePointerId !== null && e.pointerId !== undefined && e.pointerId !== activePointerId) return;
+
+        if (activePointerId !== null) {
+            try {
+                if (railContainer.hasPointerCapture?.(activePointerId)) {
+                    railContainer.releasePointerCapture(activePointerId);
+                }
+            } catch (err) {}
         }
-    });
+        activePointerId = null;
+        RecipeState.isDragging = false;
+        railContainer.classList.remove('pd-dragging');
+    };
+
+    railContainer.addEventListener('pointermove', handlePointerMove);
+    window.addEventListener('pointermove', handlePointerMove);
+    railContainer.addEventListener('pointerup', endDrag);
+    railContainer.addEventListener('pointercancel', endDrag);
+    railContainer.addEventListener('lostpointercapture', endDrag);
+    window.addEventListener('pointerup', endDrag);
 
     // Double-click on header or pill resets position back to zero-overlap default
     railContainer.addEventListener('dblclick', (e) => {
@@ -1660,6 +1738,7 @@ function renderRailUI() {
     }
 
     railContainer.style.display = 'flex';
+    railContainer.classList.toggle('pd-is-minimized', !!RecipeState.isMinimized);
     railContainer.replaceChildren();
 
     // Preserve custom drag position if moved, otherwise anchor dynamically above composer
@@ -1846,35 +1925,6 @@ function renderRailUI() {
     const controls = document.createElement('div');
     controls.className = 'pd-hud-controls';
 
-    // Output Fork Dropdown: Relocated to compact pill select in header
-    const isFinalStep = currentIdx === totalTurns - 1;
-    if (isFinalStep && recipe.forks && recipe.forks.length > 0 && RecipeState.status === 'checkpoint') {
-        const forkSelect = document.createElement('select');
-        forkSelect.className = 'pd-fork-select pd-fork-pill';
-        forkSelect.title = 'Anderen Output wählen';
-
-        const defOpt = document.createElement('option');
-        defOpt.value = '';
-        defOpt.textContent = `Standard (${recipe.turns[currentIdx].title})`;
-        forkSelect.appendChild(defOpt);
-
-        const catalog = window.PromptDockCatalog;
-        recipe.forks.forEach(fId => {
-            const opt = document.createElement('option');
-            opt.value = fId;
-            opt.textContent = `➔ ${catalog?.CHUNKS[fId]?.title || fId}`;
-            forkSelect.appendChild(opt);
-        });
-
-        forkSelect.addEventListener('change', (e) => {
-            if (e.target.value) {
-                const noteVal = hud.querySelector('.pd-steering-composer input')?.value || '';
-                executeFork(e.target.value, noteVal);
-            }
-        });
-        controls.appendChild(forkSelect);
-    }
-
     const minBtn = document.createElement('button');
     minBtn.className = 'pd-ctrl-btn';
     minBtn.textContent = '—';
@@ -1911,7 +1961,7 @@ function renderRailUI() {
         const noteInput = document.createElement('input');
         noteInput.type = 'text';
         noteInput.className = 'pd-note-input';
-        noteInput.placeholder = 'Optionale Steuerungsnotiz (oder direkt Weiter / Enter drücken)...';
+        noteInput.placeholder = 'Steuerungsnotiz oder Enter drücken...';
 
         const modChips = [
             { label: '+ Fakten korrigieren', note: 'Bitte korrigiere folgende Fakten: ' },
@@ -1961,38 +2011,6 @@ function renderRailUI() {
         const actionsRow = document.createElement('div');
         actionsRow.className = 'pd-action-row';
 
-        if (recipe.forks && recipe.forks.length > 0) {
-            const forkSelect = document.createElement('select');
-            forkSelect.className = 'pd-fork-select';
-            const defOpt = document.createElement('option');
-            defOpt.value = '';
-            defOpt.textContent = 'Weiteren Output generieren (Fork)...';
-            forkSelect.appendChild(defOpt);
-
-            const catalog = window.PromptDockCatalog;
-            recipe.forks.forEach(fId => {
-                const opt = document.createElement('option');
-                opt.value = fId;
-                opt.textContent = `➔ ${catalog?.CHUNKS[fId]?.title || fId}`;
-                forkSelect.appendChild(opt);
-            });
-
-            forkSelect.addEventListener('change', (e) => {
-                if (e.target.value) {
-                    if (RecipeState.autoCloseTimer) {
-                        clearTimeout(RecipeState.autoCloseTimer);
-                        RecipeState.autoCloseTimer = null;
-                    }
-                    if (RecipeState.autoCloseInterval) {
-                        clearInterval(RecipeState.autoCloseInterval);
-                        RecipeState.autoCloseInterval = null;
-                    }
-                    executeFork(e.target.value, '');
-                }
-            });
-            actionsRow.appendChild(forkSelect);
-        }
-
         const finishBtn = document.createElement('button');
         finishBtn.className = 'pd-primary-btn pd-finish-btn';
         finishBtn.textContent = 'Schliessen ✓';
@@ -2002,18 +2020,17 @@ function renderRailUI() {
 
         body.appendChild(actionsRow);
 
-        // Auto-close countdown indicator (clickable for instant dismissal)
+        // Clear any previous auto-close timer
+        if (RecipeState.autoCloseTimer) clearTimeout(RecipeState.autoCloseTimer);
+        if (RecipeState.autoCloseInterval) clearInterval(RecipeState.autoCloseInterval);
+
         const autoCloseRow = document.createElement('div');
         autoCloseRow.className = 'pd-autoclose-indicator';
-        let countdownSec = (recipe.forks && recipe.forks.length > 0) ? 5 : 2;
+        let countdownSec = 2;
         autoCloseRow.textContent = `Schliesst automatisch in ${countdownSec}s (oder hier klicken)...`;
         autoCloseRow.title = 'Klicken zum sofortigen Schliessen';
         bindAction(autoCloseRow, (el) => cancelWorkflow(el));
         body.appendChild(autoCloseRow);
-
-        // Clear any previous auto-close timer
-        if (RecipeState.autoCloseTimer) clearTimeout(RecipeState.autoCloseTimer);
-        if (RecipeState.autoCloseInterval) clearInterval(RecipeState.autoCloseInterval);
 
         let isHovered = false;
         hud.addEventListener('mouseenter', () => {
@@ -2044,7 +2061,8 @@ function renderRailUI() {
 
         const indicator = document.createElement('div');
         indicator.className = 'pd-running-indicator';
-        indicator.innerHTML = `<span class="pd-spinner"></span> <span class="pd-pulse-dot" style="margin: 0 4px;"></span> <span>Schritt ${currentIdx + 1} (${recipe.turns[currentIdx].title}) wird generiert...</span>`;
+        const runningStatusText = `Schritt ${currentIdx + 1} (${recipe.turns[currentIdx].title}) wird generiert...`;
+        indicator.innerHTML = `<span class="pd-spinner"></span> <span class="pd-pulse-dot" style="margin: 0 4px;"></span> <span>${runningStatusText}</span>`;
         body.appendChild(indicator);
 
         const actions = document.createElement('div');
@@ -2090,6 +2108,9 @@ function renderRailUI() {
     }
 
     railContainer.appendChild(hud);
+    if (RecipeState.customPos) {
+        requestAnimationFrame(() => clampRailToViewport(railContainer));
+    }
 }
 
 window.startPromptDockRecipe = function(recipePayload, options) {
